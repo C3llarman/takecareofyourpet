@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Log Cabin Farm</title>
+<meta name="description" content="Plow your field with the tractor, plant and water corn, wheat, pumpkins and carrots, sell your crops, and look after your farm cat in the log cabin.">
+<meta name="theme-color" content="#3f7a35">
+<link rel="icon" href="../favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#3a2a18;--paper:#fbf3e0;--wood:#8a5a32;--wood2:#6b4224;--green:#4f9a3c;--green2:#3a7a2b;--gold:#f2b632}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#5ea548;font-family:Nunito,system-ui,sans-serif;color:var(--ink);
+    user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+  canvas{display:block;position:fixed;inset:0;touch-action:none}
+  button{font-family:inherit;cursor:pointer}
+
+  /* top bar */
+  .top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));pointer-events:none;z-index:5}
+  .top > *{pointer-events:auto}
+  .home img{display:block;width:46px;height:46px;border-radius:50%;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+  .pill{background:rgba(255,250,235,.95);border-radius:999px;padding:6px 12px;font-weight:900;font-size:17px;box-shadow:0 3px 0 rgba(0,0,0,.18);display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .pill.coins{color:#8a5c00}
+  .basket{display:flex;gap:4px;flex-wrap:wrap}
+  .basket span{background:rgba(255,250,235,.9);border-radius:999px;padding:3px 8px;font-weight:900;font-size:14px}
+  .spacer{flex:1}
+  .icon-btn{width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,250,235,.95);font-size:22px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+
+  /* bottom bar */
+  .bottom{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;gap:8px;padding:8px;padding-bottom:max(10px,env(safe-area-inset-bottom));z-index:5;pointer-events:none;flex-wrap:wrap}
+  .bottom > *{pointer-events:auto}
+  .seeds{display:flex;gap:6px;background:rgba(107,66,36,.92);padding:6px;border-radius:18px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .seed{position:relative;width:58px;height:58px;border-radius:14px;border:3px solid transparent;background:#f6e7c5;font-size:28px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+  .seed small{font-size:11px;font-weight:900;color:var(--wood2);margin-top:1px}
+  .seed b{position:absolute;top:-7px;right:-7px;background:#e8523a;color:#fff;font-size:13px;min-width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}
+  .seed b.zero{background:#9b8a73}
+  .seed.on{border-color:var(--gold);background:#fff8e2;transform:translateY(-4px)}
+  .big-btn{font-family:'Lilita One',sans-serif;font-size:21px;border:none;border-radius:16px;padding:12px 18px;color:#fff;background:#e0762b;box-shadow:0 5px 0 #a9531a;letter-spacing:.4px}
+  .big-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a9531a}
+  .big-btn.green{background:#4f9a3c;box-shadow:0 5px 0 #2f6b22}
+  .big-btn.blue{background:#3b8fd0;box-shadow:0 5px 0 #23669c}
+  .hidden{display:none !important}
+
+  .hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:rgba(255,250,235,.96);border-radius:14px;padding:8px 14px;font-weight:800;font-size:16px;box-shadow:0 4px 0 rgba(0,0,0,.2);z-index:4;max-width:min(92vw,520px);text-align:center;pointer-events:none}
+  .hint.up{bottom:auto;top:calc(66px + env(safe-area-inset-top))}
+  .toast{position:fixed;left:50%;top:calc(120px + env(safe-area-inset-top));transform:translate(-50%,-10px);background:#3a2a18;color:#fff;border-radius:12px;padding:8px 14px;font-weight:800;font-size:16px;opacity:0;transition:opacity .25s,transform .25s;z-index:9;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* cat meters */
+  .meters{display:flex;flex-direction:column;gap:5px;background:rgba(255,250,235,.95);border-radius:14px;padding:8px 12px;box-shadow:0 3px 0 rgba(0,0,0,.18);font-weight:900;font-size:14px;min-width:170px}
+  .meter{display:flex;align-items:center;gap:6px}
+  .meter i{flex:1;height:12px;background:#e6d6b5;border-radius:6px;overflow:hidden;display:block}
+  .meter i u{display:block;height:100%;border-radius:6px;background:#e0762b;transition:width .3s}
+  .meter.love i u{background:#e8527a}
+
+  /* modal screens */
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(40,28,14,.6);z-index:20;overflow:auto;touch-action:auto}
+  .screen.on{display:flex}
+  .card{background:var(--paper);border-radius:22px;padding:18px;width:100%;max-width:460px;box-shadow:0 14px 40px rgba(0,0,0,.4);text-align:center;border:5px solid var(--wood);margin:auto}
+  h1{font-family:'Lilita One',sans-serif;font-weight:400;font-size:42px;margin:0;line-height:1;color:#b8541a}
+  h2{font-family:'Lilita One',sans-serif;font-weight:400;font-size:28px;margin:0 0 6px;color:var(--wood2)}
+  h3{font-family:'Lilita One',sans-serif;font-weight:400;font-size:20px;margin:12px 0 6px;color:var(--wood2);text-align:left}
+  .sub{font-size:15px;opacity:.8;margin:6px 0 12px}
+  .rows{display:flex;flex-direction:column;gap:6px}
+  .row{display:flex;align-items:center;gap:8px;background:#f1e2c0;border-radius:12px;padding:6px 8px;text-align:left}
+  .row .em{font-size:30px;width:38px;text-align:center}
+  .row .nm{flex:1;font-weight:900;line-height:1.15}
+  .row .nm small{display:block;font-weight:700;opacity:.75;font-size:13px}
+  .sm{font-weight:900;font-size:15px;border:none;border-radius:10px;padding:9px 10px;background:#4f9a3c;color:#fff;box-shadow:0 3px 0 #2f6b22;white-space:nowrap}
+  .sm:disabled{background:#bfb19a;box-shadow:0 3px 0 #9d8f78;cursor:default}
+  .sm.buy{background:#e0762b;box-shadow:0 3px 0 #a9531a}
+  .sm.buy:disabled{background:#bfb19a;box-shadow:0 3px 0 #9d8f78}
+  .coinline{font-family:'Lilita One',sans-serif;font-size:24px;color:#8a5c00;margin:4px 0}
+  .closebtn{margin-top:14px;width:100%}
+  .name-in{font:inherit;font-weight:900;font-size:22px;text-align:center;width:100%;padding:10px;border-radius:12px;border:3px solid #d8c39a;background:#fffaf0;color:var(--ink);user-select:text;-webkit-user-select:text;margin:6px 0}
+  .coats{display:flex;gap:10px;justify-content:center;margin:8px 0 4px}
+  .coat{width:62px;height:62px;border-radius:50%;border:4px solid transparent;padding:0;background:#f1e2c0;display:flex;align-items:center;justify-content:center}
+  .coat.on{border-color:#e0762b}
+  .coat canvas{position:static;width:52px;height:52px}
+  .howto{text-align:left;font-size:15px;line-height:1.4;margin:10px 0 0;padding-left:20px}
+  .howto li{margin:3px 0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <a class="home" href="../" aria-label="Back to Elk Leaf Arcade" title="Back to Elk Leaf Arcade"><img src="../badge.webp" width="52" height="52" alt=""></a>
+  <div class="pill coins" id="coins">🪙 0</div>
+  <div class="basket" id="basket"></div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="sound" aria-label="Sound on or off">🔊</button>
+  <button class="icon-btn" id="help" aria-label="How to play">❓</button>
+</div>
+
+<div class="hint" id="hint"></div>
+<div class="toast" id="toast"></div>
+
+<div class="bottom" id="farmBar">
+  <div class="seeds" id="seeds"></div>
+  <button class="big-btn hidden" id="hop">Hop off 🚜</button>
+</div>
+<div class="bottom hidden" id="cabinBar">
+  <div class="meters">
+    <div class="meter"><span>🍗</span><i><u id="mFood"></u></i></div>
+    <div class="meter love"><span>❤️</span><i><u id="mLove"></u></i></div>
+  </div>
+  <button class="big-btn green" id="outside">Go outside 🌻</button>
+</div>
+
+<!-- title -->
+<div class="screen on" id="title">
+  <div class="card">
+    <h1>Log Cabin Farm</h1>
+    <p class="sub">Plow, plant, water, harvest… and take care of your farm cat!</p>
+    <ol class="howto">
+      <li>🚜 <b>Ride the tractor</b> over the field to plow it.</li>
+      <li>🌱 <b>Tap the plowed dirt</b> to plant a seed.</li>
+      <li>💧 <b>Tap your crops</b> to water them so they grow.</li>
+      <li>🧺 <b>Tap ripe crops</b> to pick them.</li>
+      <li>🪙 <b>Sell crops at the market</b> to buy seed packets.</li>
+      <li>🏡 <b>Go in your log cabin</b> to pet and feed your farm cat.</li>
+    </ol>
+    <p class="sub">You start with one seed of each: 🌽 corn, 🌾 wheat, 🎃 pumpkin and 🥕 carrot.</p>
+    <button class="big-btn closebtn" id="play">Let's farm!</button>
+  </div>
+</div>
+
+<!-- market -->
+<div class="screen" id="market">
+  <div class="card">
+    <h2>🧺 Farm Market</h2>
+    <div class="coinline" id="mCoins">🪙 0</div>
+    <h3>Sell your crops</h3>
+    <div class="rows" id="sellRows"></div>
+    <h3>Buy seed packets <small style="font-family:Nunito;font-size:13px;opacity:.7">(3 seeds in each)</small></h3>
+    <div class="rows" id="buyRows"></div>
+    <button class="big-btn green closebtn" id="mClose">Back to the farm</button>
+  </div>
+</div>
+
+<!-- name the cat -->
+<div class="screen" id="naming">
+  <div class="card">
+    <h2>🐱 Meet your farm cat!</h2>
+    <p class="sub">Pick a coat and give your cat a name.</p>
+    <div class="coats" id="coats"></div>
+    <input class="name-in" id="catName" maxlength="14" value="Whiskers" aria-label="Cat's name">
+    <button class="big-btn closebtn" id="nameOk">That's my cat!</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Log Cabin Farm — Elk Leaf Arcade
+   A farm game from a young designer's notes:
+   plow with the tractor, tap crops to water them, pet and feed
+   the farm cat in the log cabin, start with one seed of each type,
+   sell crops to buy seed packets.
+   ============================================================ */
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+// ---------- crop types ----------
+const CROPS = {
+  corn:    {name:'Corn',    em:'🌽', grow:10, yield:2, sell:6,  packet:16},
+  wheat:   {name:'Wheat',   em:'🌾', grow:8,  yield:3, sell:3,  packet:12},
+  pumpkin: {name:'Pumpkin', em:'🎃', grow:14, yield:1, sell:18, packet:24},
+  carrot:  {name:'Carrot',  em:'🥕', grow:6,  yield:2, sell:4,  packet:10},
+};
+const ORDER = ['corn','wheat','pumpkin','carrot'];
+const COLS = 5, ROWS = 4;
+const SAVE_KEY = 'logCabinFarm';
+const COATS = [
+  {id:'ginger', body:'#f0a04b', dark:'#c8702a', belly:'#fde3c2'},
+  {id:'gray',   body:'#9aa0a8', dark:'#6b7178', belly:'#e3e6ea'},
+  {id:'tux',    body:'#3a3a40', dark:'#202024', belly:'#f4f4f4'},
+];
+
+// ---------- state ----------
+function freshState(){
+  const plots = [];
+  for (let i=0;i<COLS*ROWS;i++) plots.push({s:'grass'});
+  return {
+    coins:0,
+    seeds:{corn:1,wheat:1,pumpkin:1,carrot:1},
+    crops:{corn:0,wheat:0,pumpkin:0,carrot:0},
+    plots,
+    sel:'corn',
+    cat:{name:'', coat:0, food:70, love:50, bowl:0},
+    step:0,           // tutorial progress
+    sound:true,
+    t:Date.now(),
+  };
+}
+let S = freshState();
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (raw && raw.plots && raw.plots.length === COLS*ROWS) {
+    S = Object.assign(freshState(), raw);
+    S.cat = Object.assign(freshState().cat, raw.cat || {});
+    // time passed while away: watered crops finish their current stage; cat gets a bit hungry
+    const away = Math.max(0, (Date.now() - (raw.t || Date.now())) / 1000);
+    for (const p of S.plots) if (p.s === 'crop' && p.wet && p.stage < 3) {
+      p.g += away; if (p.g >= CROPS[p.type].grow) { p.stage++; p.g = 0; p.wet = false; }
+    }
+    S.cat.food = Math.max(Math.min(S.cat.food, 30), S.cat.food - away / 8);
+    S.cat.love = Math.max(Math.min(S.cat.love, 30), S.cat.love - away / 20);
+  }
+} catch (e) {}
+function save(){ S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+setInterval(save, 4000);
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+// ---------- sound ----------
+let AC = null, engine = null, purrT = 0;
+function audio(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, dur, type='sine', vol=.15, f2=null, delay=0){
+  if (!S.sound || !audio()) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .02);
+}
+function noise(dur, vol=.15, freq=1200, q=1, delay=0){
+  if (!S.sound || !audio()) return;
+  const t = AC.currentTime + delay, n = Math.floor(AC.sampleRate * dur);
+  const b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i=0;i<n;i++) d[i] = Math.random()*2-1;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f).connect(g).connect(AC.destination); s.start(t);
+}
+const SFX = {
+  splash(){ noise(.35,.25,1800,.8); tone(900,.12,'sine',.06,1400,.05); },
+  plant(){ tone(300,.1,'triangle',.18,180); noise(.12,.1,500); },
+  pop(){ tone(500,.08,'square',.08,900); tone(900,.12,'sine',.12,1300,.06); },
+  coin(){ tone(988,.08,'square',.07); tone(1319,.25,'square',.07,null,.07); },
+  plow(){ noise(.15,.12,300,.7); },
+  nope(){ tone(220,.15,'triangle',.15,170); },
+  meow(){ tone(700,.35,'triangle',.12,500); tone(900,.12,'sine',.06,700); },
+  purr(){ noise(.3,.18,120,2); noise(.3,.12,90,2,.15); },
+  crunch(){ noise(.06,.15,2500,1); noise(.06,.12,2000,1,.12); },
+  kibble(){ for (let i=0;i<7;i++) tone(1200+Math.random()*900,.04,'square',.04,null,i*.05); },
+  door(){ tone(160,.2,'triangle',.18,120); noise(.1,.08,600,1,.05); },
+  grow(){ tone(660,.1,'sine',.07,990); },
+};
+function setEngine(level){
+  if (!S.sound || !AC) { if (engine) engine.g.gain.value = 0; return; }
+  if (!engine) {
+    const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
+    o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0;
+    o.connect(f); o2.connect(f); f.connect(g).connect(AC.destination); o.start(); o2.start();
+    engine = {o, o2, g};
+  }
+  engine.g.gain.setTargetAtTime(level > 0 ? .035 + level*.04 : 0, AC.currentTime, .08);
+  engine.o.frequency.setTargetAtTime(46 + level*40, AC.currentTime, .1);
+  engine.o2.frequency.setTargetAtTime(23 + level*20, AC.currentTime, .1);
+}
+
+// ---------- layout ----------
+let W = 1, H = 1, DPR = 1, view = {s:1, ox:0, oy:0}, L = null, scene = 'farm';
+function farmLayout(portrait){
+  if (portrait) return {
+    W:640, H:1080, portrait,
+    field:{x:80, y:360, t:96},
+    cabin:{x:30, y:110, w:250, h:200},
+    market:{x:390, y:130, w:220, h:170},
+    park:{x:190, y:860, a:0},
+    pond:{x:480, y:900, rx:110, ry:62},
+    trees:[[600,360],[610,520],[28,460],[30,650],[40,960],[600,720],[330,1010],[560,1030]],
+  };
+  return {
+    W:1180, H:720, portrait,
+    field:{x:400, y:170, t:96},
+    cabin:{x:60, y:110, w:270, h:210},
+    market:{x:930, y:180, w:210, h:170},
+    park:{x:220, y:470, a:0},
+    pond:{x:960, y:560, rx:130, ry:70},
+    trees:[[30,420],[40,600],[150,660],[380,650],[1150,420],[700,660],[560,690],[1160,690],[360,90]],
+  };
+}
+function fieldRect(){ const f=L.field; return {x:f.x, y:f.y, w:COLS*f.t, h:ROWS*f.t}; }
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR; cv.style.width = W+'px'; cv.style.height = H+'px';
+  const portrait = H > W*1.05;
+  if (!L || L.portrait !== portrait) {
+    L = farmLayout(portrait);
+    T.x = L.park.x; T.y = L.park.y; T.a = L.park.a; T.v = 0; T.tx = null;
+  }
+  fitView();
+}
+function fitView(){
+  const ww = scene === 'farm' ? L.W : RL().W, wh = scene === 'farm' ? L.H : RL().H;
+  const s = Math.min(W/ww, H/wh);
+  view = {s, ox:(W - ww*s)/2, oy:(H - wh*s)/2};
+}
+function toWorld(px, py){ return {x:(px - view.ox)/view.s, y:(py - view.oy)/view.s}; }
+
+// ---------- tractor ----------
+const T = {x:200, y:470, a:0, v:0, riding:false, tx:null, ty:null, puff:0, wob:0};
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (scene === 'farm' && T.riding && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  if ((e.key === 'Enter' || e.key === 'e') && scene === 'farm' && !anyScreen()) toggleRide();
+});
+addEventListener('keyup', e => { keys[e.key] = false; });
+
+function obstacles(){
+  const c = L.cabin, m = L.market, p = L.pond;
+  return [
+    {x:c.x+10, y:c.y+30, w:c.w-20, h:c.h-40},
+    {x:m.x+10, y:m.y+40, w:m.w-20, h:m.h-50},
+    {x:p.x-p.rx+20, y:p.y-p.ry+14, w:p.rx*2-40, h:p.ry*2-28},
+  ];
+}
+function blocked(x, y){
+  const r = 26;
+  if (x < r || y < r+40 || x > L.W - r || y > L.H - r) return true;
+  for (const o of obstacles()) if (x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r) return true;
+  for (const [tx,ty] of L.trees) if (Math.hypot(x-tx, y-ty) < 40) return true;
+  return false;
+}
+function toggleRide(){
+  T.riding = !T.riding; T.tx = null; T.v = 0;
+  audio();
+  if (T.riding) { tone(120,.3,'sawtooth',.12,60); toast('Brrrm! Tap or drag where to drive. 🚜'); }
+  else setEngine(0);
+  updateHUD();
+}
+function updateTractor(dt){
+  if (!T.riding) { T.v *= .8; return; }
+  let throttle = 0, turn = 0;
+  if (keys.ArrowUp || keys.w || keys.W) throttle = 1;
+  if (keys.ArrowDown || keys.s || keys.S) throttle = -.6;
+  if (keys.ArrowLeft || keys.a || keys.A) turn = -1;
+  if (keys.ArrowRight || keys.d || keys.D) turn = 1;
+  if (throttle || turn) T.tx = null;
+  if (T.tx !== null) {
+    const dx = T.tx - T.x, dy = T.ty - T.y, d = Math.hypot(dx, dy);
+    if (d < 14 && !pointer.down) { T.tx = null; }
+    else {
+      let diff = Math.atan2(dy, dx) - T.a;
+      while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+      turn = Math.max(-1, Math.min(1, diff * 2.5));
+      throttle = d < 14 ? 0 : Math.max(.25, Math.cos(diff)) * Math.min(1, d/60);
+    }
+  }
+  const maxV = 170;
+  T.v += (throttle*maxV - T.v) * Math.min(1, dt*3);
+  T.a += turn * 2.6 * dt * (Math.abs(T.v) > 5 ? 1 : .6) * (T.v < 0 ? -1 : 1);
+  const nx = T.x + Math.cos(T.a)*T.v*dt, ny = T.y + Math.sin(T.a)*T.v*dt;
+  if (!blocked(nx, ny)) { T.x = nx; T.y = ny; }
+  else if (!blocked(nx, T.y)) { T.x = nx; T.v *= .7; }
+  else if (!blocked(T.x, ny)) { T.y = ny; T.v *= .7; }
+  else { T.v = 0; if (T.tx !== null) T.tx = null; }
+  T.wob += Math.abs(T.v)*dt*.15;
+  setEngine(Math.min(1, Math.abs(T.v)/maxV) * .8 + .2);
+  // plow behind the tractor
+  if (Math.abs(T.v) > 8) {
+    for (const off of [-16, 16]) {
+      const px = T.x - Math.cos(T.a)*46 - Math.sin(T.a)*off, py = T.y - Math.sin(T.a)*46 + Math.cos(T.a)*off;
+      const i = plotAt(px, py);
+      if (i >= 0 && S.plots[i].s === 'grass') {
+        S.plots[i] = {s:'plowed'}; SFX.plow();
+        const c = plotCenter(i);
+        for (let k=0;k<10;k++) parts.push({x:c.x+(Math.random()-.5)*60, y:c.y+(Math.random()-.5)*60, vx:(Math.random()-.5)*80, vy:-40-Math.random()*80, life:.7, col:'#7a4d2a', r:4+Math.random()*4, g:200});
+        if (S.step === 0) S.step = 1;
+      }
+    }
+    // exhaust puffs
+    T.puff -= dt;
+    if (T.puff <= 0) { T.puff = .18; parts.push({x:T.x+Math.cos(T.a)*6-Math.sin(T.a)*-14, y:T.y+Math.sin(T.a)*6+Math.cos(T.a)*-14-30, vx:(Math.random()-.5)*20, vy:-30, life:1, col:'rgba(90,90,90,.5)', r:6, grow:10, g:0}); }
+  }
+}
+
+// ---------- plots ----------
+function plotAt(x, y){
+  const f = L.field, c = Math.floor((x - f.x)/f.t), r = Math.floor((y - f.y)/f.t);
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return -1;
+  return r*COLS + c;
+}
+function plotCenter(i){ const f = L.field; return {x:f.x + (i%COLS + .5)*f.t, y:f.y + (Math.floor(i/COLS) + .5)*f.t}; }
+
+function tapPlot(i){
+  const p = S.plots[i], c = plotCenter(i);
+  if (p.s === 'grass') { SFX.nope(); toast('Plow this ground with the tractor first! 🚜'); bump(i); return; }
+  if (p.s === 'plowed') {
+    let type = S.sel;
+    if (!S.seeds[type]) {
+      const other = ORDER.find(k => S.seeds[k] > 0);
+      if (!other) { SFX.nope(); toast('No seeds left! Sell crops at the market to buy seed packets. 🧺'); bump(i); return; }
+      SFX.nope(); toast('Out of ' + CROPS[type].name.toLowerCase() + ' seeds. Pick another seed or buy more at the market.'); bump(i); return;
+    }
+    S.seeds[type]--; S.plots[i] = {s:'crop', type, stage:0, g:0, wet:false};
+    SFX.plant(); float(c.x, c.y-20, '🌱');
+    if (S.step < 2) S.step = 2;
+    updateHUD(); return;
+  }
+  if (p.s === 'crop') {
+    if (p.stage >= 3) {
+      const cr = CROPS[p.type];
+      S.crops[p.type] += cr.yield;
+      S.plots[i] = {s:'plowed'}; // the soil stays plowed, ready for the next seed
+      SFX.pop(); float(c.x, c.y-20, '+' + cr.yield + ' ' + cr.em);
+      for (let k=0;k<12;k++) parts.push({x:c.x, y:c.y, vx:(Math.random()-.5)*200, vy:-80-Math.random()*120, life:.8, col:['#ffd84a','#fff3a0','#9be36b'][k%3], r:3+Math.random()*3, g:300});
+      if (S.step < 4) S.step = 4;
+      updateHUD(); return;
+    }
+    if (p.wet) { toast('Already watered! Wait for it to grow. ⏳'); bump(i); return; }
+    p.wet = true; SFX.splash();
+    for (let k=0;k<16;k++) parts.push({x:c.x+(Math.random()-.5)*40, y:c.y-50, vx:(Math.random()-.5)*60, vy:60+Math.random()*90, life:.6, col:'#5fb8ff', r:3+Math.random()*2, g:400});
+    water.push({x:c.x, y:c.y, t:0});
+    if (S.step < 3) S.step = 3;
+  }
+}
+function bump(i){ const p = S.plots[i]; p.bump = 1; }
+function updatePlots(dt){
+  for (let i=0;i<S.plots.length;i++) {
+    const p = S.plots[i];
+    if (p.bump) p.bump = Math.max(0, p.bump - dt*4);
+    if (p.pop) p.pop = Math.max(0, p.pop - dt*3);
+    if (p.s !== 'crop' || p.stage >= 3 || !p.wet) continue;
+    p.g += dt;
+    if (p.g >= CROPS[p.type].grow) {
+      p.stage++; p.g = 0; p.wet = false; p.pop = 1; SFX.grow();
+      if (p.stage === 3) { const c = plotCenter(i); float(c.x, c.y-40, 'Ready! ✨'); }
+    }
+  }
+}
+
+// ---------- effects ----------
+const parts = [], floats = [], water = [];
+function float(x, y, txt){ floats.push({x, y, txt, t:0}); }
+function updateFx(dt){
+  for (let i=parts.length-1;i>=0;i--) {
+    const p = parts[i]; p.life -= dt;
+    if (p.life <= 0) { parts.splice(i,1); continue; }
+    p.x += p.vx*dt; p.y += p.vy*dt; p.vy += (p.g||0)*dt; if (p.grow) p.r += p.grow*dt;
+  }
+  for (let i=floats.length-1;i>=0;i--) { floats[i].t += dt; if (floats[i].t > 1.3) floats.splice(i,1); }
+  for (let i=water.length-1;i>=0;i--) { water[i].t += dt; if (water[i].t > .8) water.splice(i,1); }
+}
+
+// ---------- seeded scenery ----------
+function rng(seed){ return () => { seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }; }
+let flowers = [], tufts = [];
+function makeScenery(){
+  const r = rng(L.portrait ? 77 : 42); flowers = []; tufts = [];
+  const fr = fieldRect();
+  for (let i=0;i<70;i++) {
+    const x = r()*L.W, y = 60 + r()*(L.H-60);
+    if (x > fr.x-20 && x < fr.x+fr.w+20 && y > fr.y-20 && y < fr.y+fr.h+20) continue;
+    tufts.push({x, y, s:.6+r()*.6});
+  }
+  for (let i=0;i<40;i++) {
+    const x = r()*L.W, y = 60 + r()*(L.H-60);
+    if (x > fr.x-20 && x < fr.x+fr.w+20 && y > fr.y-20 && y < fr.y+fr.h+20) continue;
+    flowers.push({x, y, c:['#fff','#ffd84a','#ff8fb1','#b48cff'][Math.floor(r()*4)]});
+  }
+}
+
+// ---------- drawing helpers ----------
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function ell(x, y, rx, ry, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); ctx.fill(); }
+function circ(x, y, r, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); }
+
+function drawGround(){
+  // fill everything (including letterbox) with grass
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle = '#62a94b'; ctx.fillRect(0,0,W,H);
+  ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.ox,DPR*view.oy);
+  const g = ctx.createLinearGradient(0,0,0,L.H); g.addColorStop(0,'#6db553'); g.addColorStop(1,'#559a40');
+  ctx.fillStyle = g; ctx.fillRect(-2000,-2000,L.W+4000,L.H+4000);
+  // dirt path from cabin to field and market
+  const c = L.cabin, fr = fieldRect(), m = L.market;
+  ctx.strokeStyle = '#d8b77a'; ctx.lineWidth = 34; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(c.x + c.w/2, c.y + c.h);
+  if (L.portrait) { ctx.lineTo(c.x+c.w/2, fr.y - 30); ctx.lineTo(m.x + m.w/2, fr.y - 30); ctx.lineTo(m.x+m.w/2, m.y+m.h); }
+  else { ctx.lineTo(c.x+c.w/2, L.park.y); ctx.lineTo(fr.x - 30, L.park.y); ctx.moveTo(fr.x - 30, fr.y - 34); ctx.lineTo(m.x + m.w/2, fr.y - 34); ctx.lineTo(m.x+m.w/2, m.y+m.h); ctx.moveTo(fr.x-30, fr.y-34); ctx.lineTo(fr.x-30, L.park.y); }
+  ctx.stroke();
+  for (const t of tufts) {
+    ctx.strokeStyle = 'rgba(40,100,30,.55)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); for (const dx of [-5,0,5]) { ctx.moveTo(t.x+dx*t.s, t.y); ctx.lineTo(t.x+dx*1.6*t.s, t.y-10*t.s); } ctx.stroke();
+  }
+  for (const f of flowers) { circ(f.x, f.y, 4, f.c); circ(f.x, f.y, 1.6, '#f0a020'); }
+}
+
+function drawPond(t){
+  const p = L.pond;
+  ell(p.x, p.y+6, p.rx+8, p.ry+8, '#4d8a3a');
+  ell(p.x, p.y, p.rx+6, p.ry+6, '#c8b07a');
+  ell(p.x, p.y, p.rx, p.ry, '#3d8fd1');
+  ell(p.x-10, p.y-8, p.rx*.8, p.ry*.6, '#59a6e2');
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
+  for (let i=0;i<3;i++) { const k = (t*.4 + i/3)%1; ctx.globalAlpha = 1-k; ctx.beginPath(); ctx.ellipse(p.x+30, p.y+5, 8+k*30, 4+k*14, 0, 0, Math.PI*2); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  ell(p.x-50, p.y+14, 16, 10, '#3f9a3c'); ctx.fillStyle = '#3d8fd1'; ctx.beginPath(); ctx.moveTo(p.x-50, p.y+14); ctx.lineTo(p.x-34, p.y+8); ctx.lineTo(p.x-36, p.y+18); ctx.fill();
+  circ(p.x-56, p.y+10, 4, '#ff9ec4');
+  // reeds
+  ctx.strokeStyle = '#3b7a2a'; ctx.lineWidth = 3;
+  for (let i=0;i<5;i++) { const x = p.x+p.rx-30+i*7; ctx.beginPath(); ctx.moveTo(x, p.y+p.ry-6); ctx.lineTo(x+Math.sin(t+i)*3, p.y+p.ry-40-i*3); ctx.stroke(); }
+  ctx.fillStyle = '#7a4a22'; for (let i=0;i<5;i+=2) { const x = p.x+p.rx-30+i*7; rr(x-3+Math.sin(t+i)*3, p.y+p.ry-48-i*3, 6, 14, 3); ctx.fill(); }
+}
+
+function drawTree(x, y, t){
+  ell(x, y+30, 40, 12, 'rgba(0,0,0,.18)');
+  ctx.fillStyle = '#7a4a22'; ctx.fillRect(x-7, y, 14, 32);
+  const sw = Math.sin(t*1.3 + x)*1.5;
+  circ(x-20+sw, y-6, 26, '#2f7a2c'); circ(x+20+sw, y-6, 26, '#2f7a2c'); circ(x+sw, y-28, 30, '#3a8c33');
+  circ(x-8+sw, y-34, 14, '#4ca340'); circ(x+14+sw, y-14, 10, '#4ca340');
+}
+
+function drawCabin(t){
+  const c = L.cabin, x = c.x, y = c.y, w = c.w, h = c.h;
+  ell(x+w/2, y+h+4, w*.55, 16, 'rgba(0,0,0,.2)');
+  const wallTop = y + h*.42;
+  // log walls
+  for (let i=0, ly = wallTop; ly < y+h; i++, ly += 17) {
+    ctx.fillStyle = i%2 ? '#8b5530' : '#9c6136'; rr(x+6, ly, w-12, 16, 8); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x+14, ly+3, w-28, 3);
+    circ(x+8, ly+8, 8, '#c08a55'); circ(x+8, ly+8, 4, '#9c6136');
+    circ(x+w-8, ly+8, 8, '#c08a55'); circ(x+w-8, ly+8, 4, '#9c6136');
+  }
+  // chimney + smoke
+  ctx.fillStyle = '#8a8580'; ctx.fillRect(x+w*.72, y+4, 30, 60);
+  ctx.fillStyle = '#6e6a66'; ctx.fillRect(x+w*.72-4, y, 38, 10);
+  for (let i=0;i<4;i++) { const k = (t*.35 + i/4)%1; ctx.globalAlpha = .55*(1-k); circ(x+w*.72+15+Math.sin(k*6+i)*10, y-6-k*80, 9+k*14, '#eee'); }
+  ctx.globalAlpha = 1;
+  // roof
+  ctx.fillStyle = '#5a3a22'; ctx.beginPath(); ctx.moveTo(x-16, wallTop+6); ctx.lineTo(x+w/2, y+6); ctx.lineTo(x+w+16, wallTop+6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3f6b33'; ctx.beginPath(); ctx.moveTo(x-8, wallTop); ctx.lineTo(x+w/2, y+14); ctx.lineTo(x+w+8, wallTop); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2;
+  for (let i=1;i<5;i++) { const k = i/5; ctx.beginPath(); ctx.moveTo(x-8 + (w/2+8)*k, wallTop - (wallTop-y-14)*k); ctx.lineTo(x+w+8 - (w/2+8)*k, wallTop - (wallTop-y-14)*k); ctx.stroke(); }
+  // door
+  const dx = x + w/2 - 26, dy = y + h - 74;
+  ctx.fillStyle = '#5a3a22'; rr(dx-4, dy-4, 60, 78, [30,30,0,0]); ctx.fill();
+  ctx.fillStyle = '#b8743c'; rr(dx, dy, 52, 74, [26,26,0,0]); ctx.fill();
+  ctx.strokeStyle = '#8b5530'; ctx.lineWidth = 2; for (let i=1;i<4;i++) { ctx.beginPath(); ctx.moveTo(dx+i*13, dy+4); ctx.lineTo(dx+i*13, dy+74); ctx.stroke(); }
+  circ(dx+42, dy+42, 4, '#f2c94c');
+  // windows with warm light
+  for (const wx of [x+28, x+w-80]) {
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(wx-4, wallTop+20, 60, 46);
+    ctx.fillStyle = '#ffd86b'; ctx.fillRect(wx, wallTop+24, 52, 38);
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(wx+24, wallTop+24, 4, 38); ctx.fillRect(wx, wallTop+41, 52, 4);
+  }
+  // the cat peeking in the window
+  const cw = x+w-80, cy = wallTop+62, coat = COATS[S.cat.coat];
+  if (S.cat.name) {
+    circ(cw+14, cy-8, 11, coat.body);
+    ctx.fillStyle = coat.body; ctx.beginPath(); ctx.moveTo(cw+4, cy-14); ctx.lineTo(cw+6, cy-26); ctx.lineTo(cw+12, cy-18); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cw+24, cy-14); ctx.lineTo(cw+22, cy-26); ctx.lineTo(cw+16, cy-18); ctx.fill();
+    circ(cw+10, cy-9, 2, '#222'); circ(cw+18, cy-9, 2, '#222');
+  }
+  // sign
+  ctx.fillStyle = '#6b4224'; ctx.fillRect(x+w/2-3, y+h-110, 6, 14);
+  // hungry cat bubble
+  if (S.cat.name && S.cat.food < 35) {
+    const bx = x + w/2, by = y + h - 96 - Math.abs(Math.sin(t*3))*6;
+    ctx.fillStyle = '#fff'; rr(bx-34, by-30, 68, 36, 14); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx-6, by+6); ctx.lineTo(bx, by+16); ctx.lineTo(bx+6, by+6); ctx.fill();
+    ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🐱🍗', bx, by-12);
+  }
+}
+
+function drawMarket(t){
+  const m = L.market, x = m.x, y = m.y, w = m.w, h = m.h;
+  ell(x+w/2, y+h+2, w*.55, 14, 'rgba(0,0,0,.2)');
+  // posts
+  ctx.fillStyle = '#7a4a22'; ctx.fillRect(x+12, y+30, 10, h-30); ctx.fillRect(x+w-22, y+30, 10, h-30);
+  // counter
+  ctx.fillStyle = '#9c6136'; ctx.fillRect(x+4, y+h-62, w-8, 62);
+  ctx.fillStyle = '#b8743c'; ctx.fillRect(x, y+h-70, w, 12);
+  ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 2; for (let i=1;i<5;i++) { ctx.beginPath(); ctx.moveTo(x+4+i*(w-8)/5, y+h-58); ctx.lineTo(x+4+i*(w-8)/5, y+h); ctx.stroke(); }
+  // produce baskets on the counter
+  const items = ['🎃','🌽','🥕','🌾'];
+  ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  items.forEach((e, i) => { const bx = x + 30 + i*(w-60)/3; ell(bx, y+h-68, 22, 9, '#c8955a'); ctx.fillText(e, bx, y+h-84); });
+  // awning
+  const stripes = 7, sw = (w+20)/stripes;
+  for (let i=0;i<stripes;i++) {
+    ctx.fillStyle = i%2 ? '#fff6e6' : '#e0453a';
+    ctx.beginPath(); ctx.moveTo(x-10+i*sw, y+4); ctx.lineTo(x-10+(i+1)*sw, y+4); ctx.lineTo(x-10+(i+1)*sw, y+40);
+    ctx.quadraticCurveTo(x-10+(i+.5)*sw, y+54, x-10+i*sw, y+40); ctx.fill();
+  }
+  // sign
+  ctx.fillStyle = '#6b4224'; rr(x+w/2-62, y-30, 124, 34, 8); ctx.fill();
+  ctx.fillStyle = '#fff3d6'; ctx.font = '22px "Lilita One", sans-serif'; ctx.fillText('MARKET', x+w/2, y-12);
+  // coin sparkle when the player has crops to sell
+  const have = ORDER.some(k => S.crops[k] > 0);
+  if (have) { const b = Math.abs(Math.sin(t*3))*6; ctx.font = '28px sans-serif'; ctx.fillText('🪙', x+w-6, y-34-b); }
+}
+
+function drawPlot(i, t){
+  const p = S.plots[i], f = L.field, c = plotCenter(i), s = f.t;
+  const x = c.x - s/2, y = c.y - s/2;
+  const bump = p.bump ? Math.sin(p.bump*Math.PI*3)*4*p.bump : 0;
+  ctx.save(); ctx.translate(bump, 0);
+  if (p.s === 'grass') {
+    ctx.fillStyle = (i + Math.floor(i/COLS)) % 2 ? '#7cbf5c' : '#76b956'; ctx.fillRect(x, y, s, s);
+    ctx.strokeStyle = 'rgba(40,100,30,.45)'; ctx.lineWidth = 2;
+    const r = rng(i*31+7);
+    ctx.beginPath(); for (let k=0;k<7;k++) { const gx = x+10+r()*(s-20), gy = y+14+r()*(s-20); ctx.moveTo(gx, gy); ctx.lineTo(gx-3, gy-9); ctx.moveTo(gx, gy); ctx.lineTo(gx+3, gy-9); } ctx.stroke();
+  } else {
+    const wet = p.s === 'crop' && p.wet;
+    ctx.fillStyle = wet ? '#5a3618' : '#8a5a32'; ctx.fillRect(x, y, s, s);
+    ctx.fillStyle = wet ? '#4a2c12' : '#73482a';
+    for (let k=0;k<4;k++) { rr(x+6, y+10+k*22, s-12, 9, 5); ctx.fill(); }
+    if (wet) { ctx.fillStyle = 'rgba(120,190,255,.18)'; ctx.fillRect(x, y, s, s); }
+  }
+  ctx.strokeStyle = 'rgba(60,35,15,.35)'; ctx.lineWidth = 2; ctx.strokeRect(x+1, y+1, s-2, s-2);
+  if (p.s === 'crop') {
+    const pop = p.pop ? 1 + Math.sin(p.pop*Math.PI)*.25 : 1;
+    ctx.save(); ctx.translate(c.x, c.y + s*.28); ctx.scale(pop, pop);
+    drawCrop(p.type, p.stage, s, t + i);
+    ctx.restore();
+    if (p.stage < 3) {
+      // growth ring + needs-water drop
+      if (p.wet) {
+        const k = p.g / CROPS[p.type].grow;
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x+s-14, y+14, 9, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke();
+      } else {
+        const by = y + 4 - Math.abs(Math.sin(t*3 + i))*4;
+        ctx.fillStyle = '#fff'; circ(x+s-15, by+12, 13, 'rgba(255,255,255,.95)');
+        ctx.fillStyle = '#3d9be9'; ctx.beginPath(); ctx.moveTo(x+s-15, by+3); ctx.quadraticCurveTo(x+s-7, by+15, x+s-15, by+20); ctx.quadraticCurveTo(x+s-23, by+15, x+s-15, by+3); ctx.fill();
+      }
+    } else {
+      // sparkles on ripe crops
+      for (let k=0;k<3;k++) { const a = t*2 + k*2.1 + i; const sx = c.x + Math.cos(a)*s*.38, sy = c.y - 10 + Math.sin(a*1.3)*s*.3; ctx.globalAlpha = .5 + .5*Math.sin(t*5+k); star(sx, sy, 5); ctx.globalAlpha = 1; }
+    }
+  }
+  ctx.restore();
+}
+function star(x, y, r){
+  ctx.fillStyle = '#fff6a8'; ctx.beginPath();
+  for (let k=0;k<8;k++) { const a = k*Math.PI/4, rr2 = k%2 ? r*.35 : r; ctx.lineTo(x+Math.cos(a)*rr2, y+Math.sin(a)*rr2); }
+  ctx.fill();
+}
+
+// crops drawn around (0,0) = base of the plant
+function leaf(x, y, len, ang, wid, col){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(len*.5, -wid, len, 0); ctx.quadraticCurveTo(len*.5, wid, 0, 0); ctx.fill(); ctx.restore();
+}
+function drawCrop(type, stage, s, t){
+  const sw = Math.sin(t*1.6)*.06;
+  if (stage === 0) { ell(0, -2, 16, 7, '#5e3a1c'); circ(-5, -5, 3, '#e8d28a'); circ(4, -4, 3, '#e8d28a'); return; }
+  if (stage === 1) {
+    ell(0, -1, 14, 5, '#5e3a1c');
+    ctx.strokeStyle = '#4c9a33'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-16); ctx.stroke();
+    leaf(0, -14, 13, -2.6+sw, 5, '#62b847'); leaf(0, -14, 13, -.5+sw, 5, '#62b847'); return;
+  }
+  const ripe = stage === 3;
+  ctx.save(); ctx.rotate(sw);
+  if (type === 'corn') {
+    const h = ripe ? 70 : 50;
+    for (const dx of [-12, 12]) {
+      ctx.strokeStyle = '#4f9a32'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(dx,0); ctx.lineTo(dx*.7,-h); ctx.stroke();
+      leaf(dx, -h*.35, 24, dx<0 ? -2.7 : -.45, 6, '#5fb340'); leaf(dx, -h*.6, 22, dx<0 ? -.5 : -2.6, 6, '#6cc24c');
+      if (ripe) { ctx.save(); ctx.translate(dx*.85+(dx<0?6:-6), -h*.55); ctx.rotate(dx<0?.3:-.3); ell(0,0,7,15,'#f7d038'); ctx.fillStyle='#e8b820'; for (let k=-2;k<=2;k++) { circ(-2,k*5,1.6,'#e0a818'); circ(2,k*5+2,1.6,'#e0a818'); } leaf(0,14,18,-1.9,5,'#8ac25c'); leaf(0,14,18,-1.25,5,'#7ab54c'); ctx.restore(); }
+      ctx.strokeStyle = ripe ? '#d8a04a' : '#9ccf6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(dx*.7,-h); ctx.lineTo(dx*.7-5,-h-9); ctx.moveTo(dx*.7,-h); ctx.lineTo(dx*.7+5,-h-9); ctx.stroke();
+    }
+  } else if (type === 'wheat') {
+    const h = ripe ? 58 : 42, col = ripe ? '#e0b445' : '#7cbf4a';
+    for (let k=-3;k<=3;k++) {
+      const x = k*7; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x,0); ctx.quadraticCurveTo(x, -h*.5, x+k*1.5, -h); ctx.stroke();
+      if (ripe || stage === 2) { ctx.fillStyle = ripe ? '#f0c75a' : '#9ad35e'; for (let j=0;j<4;j++) { ell(x+k*1.5-2.5, -h+4+j*5, 2.6, 4, ctx.fillStyle); ell(x+k*1.5+2.5, -h+6+j*5, 2.6, 4, ctx.fillStyle); } }
+    }
+  } else if (type === 'pumpkin') {
+    ctx.strokeStyle = '#4c9a33'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30,-4); ctx.quadraticCurveTo(0,-18,30,-6); ctx.stroke();
+    for (const [lx,ly] of [[-28,-10],[26,-12],[-4,-22]]) { circ(lx, ly, 12, '#4f9e38'); circ(lx+4, ly-3, 6, '#62b847'); }
+    if (stage === 2) { ell(4, -10, 12, 10, '#7cc04e'); ctx.strokeStyle = '#5ea33c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(4,-20); ctx.lineTo(4,0); ctx.stroke(); }
+    if (ripe) {
+      ell(2, -20, 30, 23, '#e8791f'); ell(-12, -20, 14, 21, '#f2902e'); ell(16, -20, 14, 21, '#f2902e'); ell(2, -20, 12, 22, '#f59a38');
+      ctx.fillStyle = '#5a3a1c'; ctx.fillRect(-1, -48, 6, 10); leaf(5, -44, 14, -.3, 5, '#4f9e38');
+    }
+  } else if (type === 'carrot') {
+    const h = ripe ? 40 : 30;
+    for (let k=-2;k<=2;k++) leaf(0, -4, h + (k===0?6:0), -Math.PI/2 + k*.35, 5, k%2 ? '#5fb340' : '#4c9a33');
+    if (ripe) { ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.moveTo(-10,-4); ctx.lineTo(10,-4); ctx.lineTo(0,12); ctx.closePath(); ctx.fill(); ell(0,-4,10,4,'#f59a38'); }
+  }
+  ctx.restore();
+}
+
+function drawTractor(t){
+  ctx.save(); ctx.translate(T.x, T.y); ctx.rotate(T.a);
+  const bounce = T.riding && Math.abs(T.v) > 5 ? Math.sin(T.wob*8)*1.2 : 0;
+  ell(0, 6, 56, 34, 'rgba(0,0,0,.2)');
+  // plow behind
+  ctx.fillStyle = '#6e6e72'; ctx.fillRect(-58, -26, 10, 52);
+  ctx.fillStyle = '#8e8e94'; for (const dy of [-22,-8,6,20]) { ctx.beginPath(); ctx.moveTo(-50, dy-4); ctx.lineTo(-64, dy); ctx.lineTo(-50, dy+4); ctx.fill(); }
+  ctx.fillStyle = '#555'; ctx.fillRect(-48, -3, 14, 6);
+  // wheels
+  ctx.fillStyle = '#222';
+  rr(-34, -36, 34, 14, 5); ctx.fill(); rr(-34, 22, 34, 14, 5); ctx.fill();
+  rr(18, -30, 20, 9, 4); ctx.fill(); rr(18, 21, 20, 9, 4); ctx.fill();
+  ctx.fillStyle = '#444'; for (let k=0;k<5;k++) { const off = ((T.wob*30 + k*7) % 34); ctx.fillRect(-34+off, -36, 2, 14); ctx.fillRect(-34+off, 22, 2, 14); }
+  ctx.translate(0, bounce);
+  // body
+  ctx.fillStyle = '#c9342b'; rr(-30, -20, 76, 40, 10); ctx.fill();
+  ctx.fillStyle = '#e04a3e'; rr(0, -16, 44, 32, 8); ctx.fill();
+  ctx.fillStyle = '#a82820'; for (let k=0;k<4;k++) ctx.fillRect(10+k*8, -12, 3, 24);
+  ctx.fillStyle = '#ffeaa0'; circ(44, -11, 4, '#fff2b0'); circ(44, 11, 4, '#fff2b0');
+  // exhaust pipe
+  circ(6, -14, 5, '#333'); circ(6, -14, 3, '#111');
+  // seat / cab
+  ctx.fillStyle = '#2b2b2b'; rr(-28, -16, 24, 32, 6); ctx.fill();
+  ctx.fillStyle = '#e04a3e'; rr(-32, -24, 8, 48, 3); ctx.fill();
+  if (T.riding) {
+    // farmer from above: straw hat
+    circ(-15, 0, 15, '#e8c766'); circ(-15, 0, 10, '#f2d47a'); ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(-15, 0, 10, 0, Math.PI*2); ctx.lineWidth = 3; ctx.strokeStyle = '#c0392b'; ctx.stroke();
+    circ(-15, 0, 6, '#f6dc8c');
+  } else {
+    ctx.fillStyle = '#444'; rr(-24, -10, 16, 20, 4); ctx.fill();
+  }
+  // steering wheel
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(-4, 6); ctx.stroke();
+  ctx.restore();
+  if (!T.riding && S.step === 0) {
+    const by = T.y - 70 - Math.abs(Math.sin(t*3))*10;
+    ctx.fillStyle = '#fff'; rr(T.x-58, by-20, 116, 34, 12); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(T.x-8, by+14); ctx.lineTo(T.x, by+24); ctx.lineTo(T.x+8, by+14); ctx.fill();
+    ctx.fillStyle = '#3a2a18'; ctx.font = '900 17px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Tap to ride!', T.x, by-3);
+  }
+  if (T.riding && T.tx !== null) {
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.setLineDash([6,6]);
+    ctx.beginPath(); ctx.arc(T.tx, T.ty, 14 + Math.sin(t*6)*2, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function drawFx(){
+  for (const w of water) {
+    ctx.strokeStyle = `rgba(150,210,255,${1-w.t/.8})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(w.x, w.y+20, 10+w.t*50, 4+w.t*18, 0, 0, Math.PI*2); ctx.stroke();
+    // watering can
+    if (w.t < .5) {
+      ctx.save(); ctx.translate(w.x+26, w.y-62); ctx.rotate(-.5);
+      ctx.fillStyle = '#5aa7d8'; rr(-14,-12,28,24,6); ctx.fill(); ctx.fillStyle = '#4189bb'; ctx.fillRect(-26,-6,14,5);
+      ctx.strokeStyle = '#4189bb'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0,-14,9,Math.PI,0); ctx.stroke(); ctx.restore();
+    }
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.min(1, p.life*2); circ(p.x, p.y, p.r, p.col); }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of floats) {
+    ctx.globalAlpha = 1 - Math.max(0, f.t - .8)/.5;
+    ctx.font = '900 26px Nunito, sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.strokeText(f.txt, f.x, f.y - f.t*50); ctx.fillStyle = '#fff'; ctx.fillText(f.txt, f.x, f.y - f.t*50);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFarm(t){
+  drawGround();
+  const fr = fieldRect();
+  // field border
+  ctx.fillStyle = '#6b4224'; rr(fr.x-10, fr.y-10, fr.w+20, fr.h+20, 12); ctx.fill();
+  for (let i=0;i<S.plots.length;i++) drawPlot(i, t);
+  drawPond(t);
+  // depth-sort the big things
+  const things = [
+    {y:L.cabin.y+L.cabin.h, d:() => drawCabin(t)},
+    {y:L.market.y+L.market.h, d:() => drawMarket(t)},
+    {y:T.y+20, d:() => drawTractor(t)},
+    ...L.trees.map(([x,y]) => ({y:y+30, d:() => drawTree(x, y, t)})),
+  ].sort((a, b) => a.y - b.y);
+  things.forEach(k => k.d());
+  drawFx();
+}
+
+// ---------- cabin interior ----------
+function RL(){
+  const portrait = H > W*1.05;
+  return portrait ? {W:600, H:900, portrait} : {W:1000, H:620, portrait};
+}
+const cat = {x:0, y:0, tx:0, ty:0, face:1, mode:'sit', timer:2, blink:0, petting:0, eat:0, hearts:0, tail:0, sleep:0};
+function roomSpots(){
+  const R = RL(), fy = R.H*.5;
+  return {
+    floor: fy,
+    bowl: {x:R.W*.3, y:R.H*.86},
+    bag: {x:R.W*.12, y:R.H*.8},
+    bed: {x:R.W*.78, y:R.H*.84},
+    fire: {x:R.W*.78, y:fy - 10},
+    window: {x:R.W*.22, y:R.H*.16},
+    rug: {x:R.W*.52, y:R.H*.74},
+  };
+}
+function enterCabin(){
+  scene = 'cabin'; SFX.door(); fitView();
+  const sp = roomSpots(); cat.x = sp.rug.x; cat.y = sp.rug.y; cat.mode = 'sit'; cat.timer = 1.5;
+  T.riding = false; setEngine(0);
+  if (!S.cat.name) openNaming();
+  updateHUD();
+}
+function leaveCabin(){ scene = 'farm'; SFX.door(); fitView(); updateHUD(); }
+
+function updateCat(dt){
+  // needs change slowly everywhere
+  S.cat.food = Math.max(0, S.cat.food - dt/8);
+  S.cat.love = Math.max(0, S.cat.love - dt/20);
+  if (scene !== 'cabin') return;
+  const sp = roomSpots(), R = RL();
+  cat.blink -= dt; if (cat.blink < -0.15) cat.blink = 2 + Math.random()*3;
+  cat.tail += dt;
+  if (cat.petting > 0) { cat.petting -= dt; if (cat.mode === 'walk') cat.mode = 'sit'; return; }
+  if (cat.mode === 'eat') {
+    cat.eat -= dt; S.cat.bowl = Math.max(0, S.cat.bowl - dt*12); S.cat.food = Math.min(100, S.cat.food + dt*14);
+    if (Math.random() < dt*3) SFX.crunch();
+    if (S.cat.bowl <= 0 || S.cat.food >= 100) { cat.mode = 'sit'; cat.timer = 2; if (S.cat.food >= 99) { toast(S.cat.name + ' is full and happy! 😺'); SFX.meow(); } }
+    return;
+  }
+  if (cat.mode === 'walk') {
+    const dx = cat.tx - cat.x, dy = cat.ty - cat.y, d = Math.hypot(dx, dy);
+    if (d < 6) { cat.mode = cat.goal || 'sit'; cat.goal = null; cat.timer = 3 + Math.random()*3; if (cat.mode === 'eat') cat.eat = 99; }
+    else { const v = 110; cat.x += dx/d*v*dt; cat.y += dy/d*v*dt; cat.face = dx < 0 ? -1 : 1; }
+    return;
+  }
+  cat.timer -= dt;
+  if (S.cat.bowl > 0 && S.cat.food < 95 && cat.mode !== 'eat') { walkTo(sp.bowl.x + 60, sp.bowl.y - 6, 'eat'); return; }
+  if (cat.timer <= 0) {
+    const r = Math.random();
+    if (r < .3) walkTo(sp.bed.x, sp.bed.y - 10, 'sleep');
+    else walkTo(R.W*(.2 + Math.random()*.6), sp.floor + 60 + Math.random()*(R.H - sp.floor - 110), 'sit');
+  }
+}
+function walkTo(x, y, goal){ cat.tx = x; cat.ty = y; cat.goal = goal; cat.mode = 'walk'; }
+
+function drawCat(x, y, sc, face, opts={}){
+  const coat = COATS[S.cat.coat] || COATS[0], t = performance.now()/1000;
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc*face, sc);
+  ell(0, 4, 46, 10, 'rgba(0,0,0,.2)');
+  const sleeping = opts.mode === 'sleep', walking = opts.mode === 'walk', eating = opts.mode === 'eat';
+  // tail
+  ctx.strokeStyle = coat.body; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  const tw = Math.sin(t*(opts.pet ? 6 : 2))*(opts.pet ? .4 : .25);
+  ctx.beginPath(); ctx.moveTo(-34, -14);
+  if (sleeping) ctx.quadraticCurveTo(-50, 4, -10, 4); else ctx.quadraticCurveTo(-60, -24 + tw*20, -52 + tw*14, -56); ctx.stroke();
+  if (sleeping) {
+    ell(0, -14, 40, 20, coat.body); ell(-6, -10, 26, 12, coat.belly);
+    // head resting
+    circ(28, -14, 17, coat.body);
+    ctx.fillStyle = coat.body; ctx.beginPath(); ctx.moveTo(18,-26); ctx.lineTo(20,-40); ctx.lineTo(30,-30); ctx.fill(); ctx.beginPath(); ctx.moveTo(34,-30); ctx.lineTo(42,-40); ctx.lineTo(44,-24); ctx.fill();
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(24,-14,4,.2,Math.PI-.2); ctx.stroke(); ctx.beginPath(); ctx.arc(36,-14,4,.2,Math.PI-.2); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#5a6b8a'; ctx.font = `900 ${20*sc}px Nunito, sans-serif`; ctx.textAlign = 'center';
+    const z = (t % 2)/2; ctx.globalAlpha = 1 - z; ctx.fillText('z', x + 30*sc*face + z*20*sc, y - 50*sc - z*30*sc); ctx.globalAlpha = 1;
+    return;
+  }
+  // body
+  const step = walking ? Math.sin(t*12) : 0;
+  ctx.fillStyle = coat.dark;
+  for (const [lx, ph] of [[-22, 0], [-10, Math.PI], [12, Math.PI], [24, 0]]) { rr(lx-5, -18 + (walking ? Math.sin(t*12+ph)*3 : 0), 10, 22, 5); ctx.fill(); }
+  ell(0, -26, 40, 22, coat.body);
+  ell(4, -20, 26, 12, coat.belly);
+  // stripes for tabby/gray
+  if (coat.id !== 'tux') { ctx.strokeStyle = coat.dark; ctx.lineWidth = 4; for (const sx of [-20,-8,4]) { ctx.beginPath(); ctx.moveTo(sx, -46); ctx.quadraticCurveTo(sx+4, -36, sx, -30); ctx.stroke(); } }
+  // head
+  const hy = eating ? -16 : -44 + (opts.pet ? Math.sin(t*3)*1.5 : 0), hx = eating ? 40 : 34;
+  ctx.fillStyle = coat.body;
+  ctx.beginPath(); ctx.moveTo(hx-16, hy-10); ctx.lineTo(hx-14, hy-32); ctx.lineTo(hx-2, hy-18); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx+16, hy-10); ctx.lineTo(hx+14, hy-32); ctx.lineTo(hx+2, hy-18); ctx.fill();
+  ctx.fillStyle = '#f7a8b8'; ctx.beginPath(); ctx.moveTo(hx-13, hy-14); ctx.lineTo(hx-12, hy-26); ctx.lineTo(hx-6, hy-18); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx+13, hy-14); ctx.lineTo(hx+12, hy-26); ctx.lineTo(hx+6, hy-18); ctx.fill();
+  circ(hx, hy, 21, coat.body);
+  ell(hx, hy+8, 13, 9, coat.belly);
+  // face
+  const happy = opts.pet || eating;
+  if (happy || opts.blink) { ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(hx-8, hy-2, 4, Math.PI+.3, -.3); ctx.stroke(); ctx.beginPath(); ctx.arc(hx+8, hy-2, 4, Math.PI+.3, -.3); ctx.stroke(); }
+  else { ell(hx-8, hy-3, 4.5, 6, '#3c8f3a'); ell(hx+8, hy-3, 4.5, 6, '#3c8f3a'); ell(hx-8, hy-3, 2, 5, '#111'); ell(hx+8, hy-3, 2, 5, '#111'); circ(hx-7, hy-5, 1.3, '#fff'); circ(hx+9, hy-5, 1.3, '#fff'); }
+  ctx.fillStyle = '#e87a90'; ctx.beginPath(); ctx.moveTo(hx-3, hy+4); ctx.lineTo(hx+3, hy+4); ctx.lineTo(hx, hy+8); ctx.fill();
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(hx, hy+8); ctx.quadraticCurveTo(hx-4, hy+12, hx-7, hy+9); ctx.moveTo(hx, hy+8); ctx.quadraticCurveTo(hx+4, hy+12, hx+7, hy+9); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); for (const s of [-1,1]) { ctx.moveTo(hx+s*10, hy+6); ctx.lineTo(hx+s*28, hy+2); ctx.moveTo(hx+s*10, hy+8); ctx.lineTo(hx+s*28, hy+10); } ctx.stroke();
+  if (happy) { circ(hx-13, hy+5, 3.5, 'rgba(255,120,150,.45)'); circ(hx+13, hy+5, 3.5, 'rgba(255,120,150,.45)'); }
+  ctx.restore();
+}
+
+const roomFx = [];
+function drawCabinInside(t){
+  const R = RL(), sp = roomSpots();
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle = '#4a2c16'; ctx.fillRect(0,0,W,H);
+  ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.ox,DPR*view.oy);
+  // log wall
+  for (let i=0, y=0; y < sp.floor; i++, y += 34) {
+    ctx.fillStyle = i%2 ? '#9c6136' : '#a86a3c'; rr(-40, y, R.W+80, 33, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(-40, y+6, R.W+80, 4);
+    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(-40, y+27, R.W+80, 4);
+  }
+  // floor boards
+  ctx.fillStyle = '#c08a55'; ctx.fillRect(-40, sp.floor, R.W+80, R.H - sp.floor + 40);
+  ctx.strokeStyle = '#a5723f'; ctx.lineWidth = 3;
+  for (let y = sp.floor + 30; y < R.H + 40; y += 34) { ctx.beginPath(); ctx.moveTo(-40, y); ctx.lineTo(R.W+40, y); ctx.stroke(); }
+  for (let y = sp.floor, k = 0; y < R.H + 40; y += 34, k++) for (let x = (k%2)*90; x < R.W+40; x += 180) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y+30); ctx.stroke(); }
+  ctx.fillStyle = '#6b4224'; ctx.fillRect(-40, sp.floor-8, R.W+80, 12);
+  // window
+  const wx = sp.window.x, wy = sp.window.y, ww = R.portrait ? 150 : 170, wh = 120;
+  ctx.fillStyle = '#6b4224'; ctx.fillRect(wx-ww/2-10, wy-10, ww+20, wh+20);
+  const sky = ctx.createLinearGradient(0, wy, 0, wy+wh); sky.addColorStop(0, '#8fd0ff'); sky.addColorStop(1, '#d8f0ff');
+  ctx.fillStyle = sky; ctx.fillRect(wx-ww/2, wy, ww, wh);
+  circ(wx-ww/2 + ((t*8) % (ww+60)) - 30, wy+30, 14, '#fff'); circ(wx-ww/2 + ((t*8) % (ww+60)) - 14, wy+26, 12, '#fff');
+  ctx.fillStyle = '#5aa24a'; ctx.fillRect(wx-ww/2, wy+wh-30, ww, 30);
+  ctx.fillStyle = '#c9342b'; ctx.fillRect(wx+10, wy+wh-44, 30, 18); // little tractor in the window
+  circ(wx+16, wy+wh-24, 7, '#222'); circ(wx+36, wy+wh-24, 5, '#222');
+  ctx.fillStyle = '#6b4224'; ctx.fillRect(wx-3, wy, 6, wh); ctx.fillRect(wx-ww/2, wy+wh/2-3, ww, 6);
+  // curtains
+  ctx.fillStyle = '#d9534f'; ctx.beginPath(); ctx.moveTo(wx-ww/2-14, wy-14); ctx.lineTo(wx-ww/2+24, wy-14); ctx.quadraticCurveTo(wx-ww/2, wy+wh*.5, wx-ww/2-14, wy+wh+10); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(wx+ww/2+14, wy-14); ctx.lineTo(wx+ww/2-24, wy-14); ctx.quadraticCurveTo(wx+ww/2, wy+wh*.5, wx+ww/2+14, wy+wh+10); ctx.fill();
+  // fireplace
+  const fx = sp.fire.x, fy = sp.fire.y;
+  ctx.fillStyle = '#8a8580'; rr(fx-90, fy-170, 180, 175, 6); ctx.fill();
+  ctx.fillStyle = '#7a7570'; for (let r=0;r<6;r++) for (let c=0;c<4;c++) { rr(fx-86 + c*44 + (r%2)*20, fy-166 + r*28, 38, 24, 5); ctx.fill(); }
+  ctx.fillStyle = '#6b4224'; ctx.fillRect(fx-104, fy-180, 208, 16);
+  ctx.fillStyle = '#2a1a10'; rr(fx-56, fy-90, 112, 95, [50,50,0,0]); ctx.fill();
+  for (let k=0;k<5;k++) {
+    const fl = Math.sin(t*9 + k*1.7)*6, fh = 40 + Math.sin(t*7+k)*10;
+    ctx.fillStyle = k%2 ? '#ffb02e' : '#ff6a1f';
+    ctx.beginPath(); ctx.moveTo(fx-36+k*18-12, fy-6); ctx.quadraticCurveTo(fx-36+k*18+fl, fy-6-fh*1.3, fx-36+k*18+12, fy-6); ctx.fill();
+  }
+  ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.ellipse(fx, fy-14, 20, 12+Math.sin(t*11)*3, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#6b4224'; rr(fx-44, fy-10, 88, 12, 6); ctx.fill();
+  // a picture of a pumpkin over the mantel
+  ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🎃', fx-50, fy-200); ctx.fillText('🕯️', fx+50, fy-200);
+  // rug
+  ell(sp.rug.x, sp.rug.y, R.portrait ? 190 : 220, 56, '#b5433c'); ell(sp.rug.x, sp.rug.y, R.portrait ? 160 : 186, 42, '#d9b25f'); ell(sp.rug.x, sp.rug.y, R.portrait ? 120 : 140, 28, '#3b7fb8');
+  // cat bed
+  ell(sp.bed.x, sp.bed.y, 76, 30, '#5a7fc0'); ell(sp.bed.x, sp.bed.y-4, 60, 20, '#9fc0ec');
+  // food bag
+  const bx = sp.bag.x, by = sp.bag.y;
+  ctx.fillStyle = '#e9c46a'; rr(bx-32, by-90, 64, 90, 10); ctx.fill();
+  ctx.fillStyle = '#d4a842'; ctx.fillRect(bx-32, by-90, 64, 14);
+  ctx.fillStyle = '#c0392b'; rr(bx-24, by-66, 48, 40, 6); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText('KITTY', bx, by-52); ctx.fillText('FOOD', bx, by-38);
+  ctx.font = '18px sans-serif'; ctx.fillText('🐟', bx, by-14);
+  // bowl
+  const ox = sp.bowl.x, oy = sp.bowl.y;
+  ell(ox, oy+6, 40, 10, 'rgba(0,0,0,.2)');
+  ctx.fillStyle = '#e8527a'; ctx.beginPath(); ctx.moveTo(ox-40, oy-14); ctx.lineTo(ox+40, oy-14); ctx.lineTo(ox+30, oy+6); ctx.lineTo(ox-30, oy+6); ctx.fill();
+  ell(ox, oy-14, 40, 9, '#c23c62');
+  if (S.cat.bowl > 0) { const k = S.cat.bowl/100; for (let i=0;i<Math.ceil(k*14);i++) circ(ox - 26 + (i%7)*9, oy - 14 - Math.floor(i/7)*4 + (i%2)*2, 4.5, i%3 ? '#a8642c' : '#8a4c1c'); }
+  ctx.fillStyle = '#fff'; ctx.font = '900 11px Nunito, sans-serif'; ctx.fillText(S.cat.name ? S.cat.name.toUpperCase().slice(0,8) : '', ox, oy-2);
+  // hints
+  if (S.cat.bowl <= 0 && S.cat.food < 80) {
+    const yy = by - 120 - Math.abs(Math.sin(t*3))*8;
+    ctx.fillStyle = '#fff'; rr(bx-60, yy-18, 120, 30, 10); ctx.fill();
+    ctx.fillStyle = '#3a2a18'; ctx.font = '900 15px Nunito, sans-serif'; ctx.fillText('Tap to feed!', bx, yy-3);
+  }
+  // cat
+  const sc = R.portrait ? 1.3 : 1.25;
+  drawCat(cat.x, cat.y, sc, cat.face, {mode: cat.petting > 0 ? 'sit' : cat.mode, pet: cat.petting > 0, blink: cat.blink < 0});
+  if (S.cat.name) {
+    ctx.font = '900 18px Nunito, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    const ny = cat.y + 26;
+    ctx.strokeText(S.cat.name, cat.x, ny); ctx.fillStyle = '#fff'; ctx.fillText(S.cat.name, cat.x, ny);
+  }
+  // hearts / effects
+  for (let i=roomFx.length-1;i>=0;i--) {
+    const h = roomFx[i]; h.t += 1/60;
+    if (h.t > 1.4) { roomFx.splice(i,1); continue; }
+    ctx.globalAlpha = 1 - h.t/1.4; ctx.font = `${h.size}px sans-serif`;
+    ctx.fillText(h.em, h.x + Math.sin(h.t*5 + h.ph)*10, h.y - h.t*70);
+  }
+  ctx.globalAlpha = 1;
+  if (S.cat.name && cat.petting <= 0 && cat.mode !== 'sleep' && S.cat.love < 60) {
+    const yy = cat.y - 120 - Math.abs(Math.sin(t*3))*6;
+    ctx.fillStyle = '#fff'; rr(cat.x-60, yy-18, 120, 30, 10); ctx.fill();
+    ctx.fillStyle = '#3a2a18'; ctx.font = '900 15px Nunito, sans-serif'; ctx.fillText('Pet me! 🐾', cat.x, yy-3);
+  }
+}
+
+function petCat(px, py){
+  cat.petting = .6; S.cat.love = Math.min(100, S.cat.love + 1.2);
+  if (cat.mode === 'sleep') { cat.mode = 'sit'; cat.timer = 3; }
+  const now = performance.now();
+  if (now - purrT > 550) { SFX.purr(); purrT = now; }
+  if (Math.random() < .25) roomFx.push({x:px, y:py-30, em: Math.random() < .8 ? '❤️' : '💕', t:0, size:22+Math.random()*12, ph:Math.random()*6});
+}
+function feedCat(){
+  if (S.cat.bowl >= 100) { toast('The bowl is already full!'); return; }
+  S.cat.bowl = 100; SFX.kibble();
+  const sp = roomSpots(); roomFx.push({x:sp.bowl.x, y:sp.bowl.y-30, em:'🐟', t:0, size:28, ph:0});
+  if (cat.mode === 'sleep' && S.cat.food < 95) { cat.mode = 'sit'; }
+  if (S.cat.food >= 95) toast(S.cat.name + ' is not hungry right now. The food will wait in the bowl.');
+}
+
+// ---------- input ----------
+const pointer = {down:false, x:0, y:0, sx:0, sy:0, moved:0, id:null};
+cv.addEventListener('pointerdown', e => {
+  if (anyScreen()) return;
+  audio();
+  pointer.down = true; pointer.id = e.pointerId; pointer.sx = e.clientX; pointer.sy = e.clientY; pointer.moved = 0;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const w = toWorld(e.clientX, e.clientY); pointer.x = w.x; pointer.y = w.y;
+  if (scene === 'farm') {
+    if (T.riding) {
+      if (Math.hypot(w.x - T.x, w.y - T.y) < 40) { pointer.tapTractor = true; }
+      T.tx = w.x; T.ty = w.y;
+    }
+  } else {
+    if (Math.hypot(w.x - cat.x, w.y - (cat.y - 40)) < 80 && S.cat.name) petCat(w.x, w.y);
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (!pointer.down || e.pointerId !== pointer.id) return;
+  const w = toWorld(e.clientX, e.clientY);
+  pointer.moved += Math.hypot(w.x - pointer.x, w.y - pointer.y); pointer.x = w.x; pointer.y = w.y;
+  if (scene === 'farm' && T.riding) { T.tx = w.x; T.ty = w.y; }
+  if (scene === 'cabin' && S.cat.name && Math.hypot(w.x - cat.x, w.y - (cat.y - 40)) < 85) petCat(w.x, w.y);
+});
+function endPointer(e){
+  if (!pointer.down || e.pointerId !== pointer.id) return;
+  pointer.down = false;
+  const tap = Math.hypot(e.clientX - pointer.sx, e.clientY - pointer.sy) < 12;
+  const w = toWorld(e.clientX, e.clientY);
+  if (!tap) { pointer.tapTractor = false; return; }
+  if (scene === 'farm') {
+    if (T.riding) { if (pointer.tapTractor) { T.tx = null; toggleRide(); } pointer.tapTractor = false; return; }
+    if (Math.hypot(w.x - T.x, w.y - T.y) < 60) { toggleRide(); return; }
+    const c = L.cabin, m = L.market;
+    if (w.x > c.x && w.x < c.x + c.w && w.y > c.y && w.y < c.y + c.h) { enterCabin(); return; }
+    if (w.x > m.x - 10 && w.x < m.x + m.w + 10 && w.y > m.y - 40 && w.y < m.y + m.h) { openMarket(); return; }
+    const i = plotAt(w.x, w.y); if (i >= 0) tapPlot(i);
+  } else {
+    const sp = roomSpots();
+    if (Math.abs(w.x - sp.bag.x) < 50 && w.y > sp.bag.y - 100 && w.y < sp.bag.y + 10) { feedCat(); return; }
+    if (Math.hypot(w.x - sp.bowl.x, w.y - sp.bowl.y) < 50) { feedCat(); return; }
+    if (Math.hypot(w.x - cat.x, w.y - (cat.y - 40)) < 80 && S.cat.name) { if (Math.random() < .5) SFX.meow(); roomFx.push({x:cat.x, y:cat.y-90, em:'❤️', t:0, size:30, ph:0}); }
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', e => { pointer.down = false; });
+
+// ---------- HUD ----------
+let toastT = null;
+function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
+function anyScreen(){ return document.querySelector('.screen.on') !== null; }
+
+function buildSeeds(){
+  const box = $('seeds'); box.innerHTML = '';
+  for (const k of ORDER) {
+    const b = document.createElement('button'); b.className = 'seed'; b.dataset.k = k;
+    b.setAttribute('aria-label', CROPS[k].name + ' seeds');
+    b.innerHTML = `${CROPS[k].em}<small>${CROPS[k].name}</small><b></b>`;
+    b.addEventListener('click', () => { S.sel = k; audio(); tone(700,.06,'sine',.08); updateHUD(); if (!S.seeds[k]) toast('No ' + CROPS[k].name.toLowerCase() + ' seeds. Buy a packet at the market! 🧺'); });
+    box.appendChild(b);
+  }
+}
+function hintText(){
+  if (scene === 'cabin') return S.cat.name ? `Stroke ${S.cat.name} to pet. Tap the food bag to fill the bowl.` : '';
+  const hasGrass = S.plots.some(p => p.s === 'grass'), hasPlowed = S.plots.some(p => p.s === 'plowed');
+  const dry = S.plots.some(p => p.s === 'crop' && p.stage < 3 && !p.wet), ripe = S.plots.some(p => p.s === 'crop' && p.stage >= 3);
+  const seeds = ORDER.some(k => S.seeds[k] > 0), crops = ORDER.some(k => S.crops[k] > 0);
+  const anyCrop = S.plots.some(p => p.s === 'crop');
+  if (T.riding) return hasGrass ? 'Drive over the grass in the field to plow it. Tap the tractor or "Hop off" when done.' : 'All plowed! Hop off to plant your seeds.';
+  if (ripe) return 'Your crops are ready! Tap them to pick them. ✨';
+  if (dry) return 'Tap the crops with a 💧 to water them.';
+  if (seeds && hasPlowed) return 'Pick a seed below, then tap plowed dirt to plant it.';
+  if (seeds && !hasPlowed && hasGrass) return 'Tap the tractor to ride it and plow the field. 🚜';
+  if (crops && (!seeds || !anyCrop)) return 'Take your crops to the market stand to sell them. 🧺';
+  if (anyCrop) return 'Your crops are growing… visit your cat in the log cabin! 🏡';
+  if (!seeds && !crops) return 'Sell crops at the market to buy seed packets.';
+  return '';
+}
+function updateHUD(){
+  $('coins').textContent = '🪙 ' + S.coins;
+  $('basket').innerHTML = ORDER.filter(k => S.crops[k] > 0).map(k => `<span>${CROPS[k].em} ${S.crops[k]}</span>`).join('');
+  document.querySelectorAll('.seed').forEach(b => {
+    const k = b.dataset.k; b.classList.toggle('on', S.sel === k);
+    const n = b.querySelector('b'); n.textContent = S.seeds[k]; n.classList.toggle('zero', !S.seeds[k]);
+  });
+  $('farmBar').classList.toggle('hidden', scene !== 'farm');
+  $('cabinBar').classList.toggle('hidden', scene !== 'cabin');
+  $('seeds').classList.toggle('hidden', T.riding);
+  $('hop').classList.toggle('hidden', !T.riding);
+  $('sound').textContent = S.sound ? '🔊' : '🔈';
+  $('mFood').style.width = S.cat.food + '%';
+  $('mLove').style.width = S.cat.love + '%';
+  const h = hintText(); $('hint').textContent = h; $('hint').classList.toggle('hidden', !h);
+  $('hint').classList.toggle('up', scene === 'cabin');
+}
+$('hop').addEventListener('click', toggleRide);
+$('outside').addEventListener('click', leaveCabin);
+$('sound').addEventListener('click', () => { S.sound = !S.sound; if (!S.sound) setEngine(0); updateHUD(); save(); });
+$('help').addEventListener('click', () => $('title').classList.add('on'));
+$('play').addEventListener('click', () => { audio(); $('title').classList.remove('on'); $('play').textContent = 'Back to farming!'; });
+
+// market
+function openMarket(){ T.riding = false; setEngine(0); renderMarket(); $('market').classList.add('on'); tone(660,.1,'triangle',.1); tone(880,.15,'triangle',.1,null,.1); }
+function renderMarket(){
+  $('mCoins').textContent = '🪙 ' + S.coins + ' coins';
+  $('sellRows').innerHTML = ORDER.map(k => {
+    const c = CROPS[k], n = S.crops[k];
+    return `<div class="row"><span class="em">${c.em}</span><span class="nm">${c.name} × ${n}<small>${c.sell} 🪙 each</small></span>
+      <button class="sm" data-sell="${k}" data-n="1" ${n?'':'disabled'}>Sell 1</button>
+      <button class="sm" data-sell="${k}" data-n="all" ${n?'':'disabled'}>Sell all</button></div>`;
+  }).join('');
+  $('buyRows').innerHTML = ORDER.map(k => {
+    const c = CROPS[k];
+    return `<div class="row"><span class="em">${c.em}</span><span class="nm">${c.name} seeds<small>You have ${S.seeds[k]} · grows in ${c.grow*3}s of watering · gives ${c.yield}</small></span>
+      <button class="sm buy" data-buy="${k}" ${S.coins >= c.packet ? '' : 'disabled'}>Buy 🪙${c.packet}</button></div>`;
+  }).join('');
+}
+$('market').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.sell) {
+    const k = b.dataset.sell, n = b.dataset.n === 'all' ? S.crops[k] : 1;
+    S.crops[k] -= n; S.coins += n*CROPS[k].sell; SFX.coin(); if (S.step < 5) S.step = 5;
+  } else if (b.dataset.buy) {
+    const k = b.dataset.buy; S.coins -= CROPS[k].packet; S.seeds[k] += 3; S.sel = k; SFX.plant(); tone(880,.12,'sine',.08,null,.08);
+  }
+  renderMarket(); updateHUD(); save();
+});
+$('mClose').addEventListener('click', () => { $('market').classList.remove('on'); updateHUD(); });
+
+// naming
+let pickCoat = S.cat.coat || 0;
+function openNaming(){
+  const box = $('coats'); box.innerHTML = '';
+  COATS.forEach((c, i) => {
+    const b = document.createElement('button'); b.className = 'coat' + (i === pickCoat ? ' on' : '');
+    b.setAttribute('aria-label', ['Ginger','Gray','Black and white'][i] + ' cat');
+    b.style.background = c.body; b.innerHTML = `<span style="font-size:30px">🐾</span>`;
+    b.addEventListener('click', () => { pickCoat = i; S.cat.coat = i; box.querySelectorAll('.coat').forEach((x, j) => x.classList.toggle('on', j === i)); SFX.meow(); });
+    box.appendChild(b);
+  });
+  S.cat.coat = pickCoat;
+  $('naming').classList.add('on');
+}
+$('nameOk').addEventListener('click', () => {
+  const n = $('catName').value.trim().slice(0, 14) || 'Whiskers';
+  S.cat.name = n; S.cat.coat = pickCoat; $('naming').classList.remove('on'); SFX.meow();
+  toast(`Say hi to ${n}! Stroke ${n} to pet. 🐾`); save(); updateHUD();
+});
+$('catName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('nameOk').click(); });
+
+// ---------- loop ----------
+let last = performance.now(), hudT = 0;
+function frame(now){
+  const dt = Math.min(.05, (now - last)/1000); last = now;
+  const t = now/1000;
+  if (!anyScreen()) {
+    if (scene === 'farm') updateTractor(dt); else setEngine(0);
+    updatePlots(dt); updateCat(dt); updateFx(dt);
+  }
+  hudT -= dt; if (hudT <= 0) { hudT = .25; updateHUD(); }
+  if (scene === 'farm') { drawFarm(t); } else { drawCabinInside(t); }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { resize(); makeScenery(); });
+resize(); makeScenery(); buildSeeds(); updateHUD();
+if (S.step > 0 || S.cat.name) $('play').textContent = 'Back to farming!';
+requestAnimationFrame(frame);
+</script>
+<!-- Elk Leaf Arcade turn timer (see ../turns.js); data-pos keeps its bubble clear of this game's buttons -->
+<script src="../turns.js" data-game data-pos="top" data-offset="64" data-narrow="top:110" defer></script>
+</body>
+</html>

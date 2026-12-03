@@ -13,6 +13,7 @@ The home of Elk Leaf Arcade at [elkleafarcade.com](https://elkleafarcade.com): a
 | Acorn Run | elkleafarcade.com/acorn-run/ | `acorn-run/` |
 | Build a House | elkleafarcade.com/build-a-house/ | `build-a-house/` |
 | Flick Archery | elkleafarcade.com/flick-archery/ | `flick-archery/` |
+| Log Cabin Farm | elkleafarcade.com/log-cabin-farm/ | `log-cabin-farm/` |
 
 **Take Care of Your Pet** is a 3D pet care game. Feed, pet and train your pets, explore a big city, walk into shops, visit the vet, go down forest trails, and make friends with woodland animals.
 
@@ -27,6 +28,8 @@ The home of Elk Leaf Arcade at [elkleafarcade.com](https://elkleafarcade.com): a
 **Build a House** is a 3D block-building game: place blocks, craft new materials from real-life recipes, open and close doors, and dress up your builder. It has its own README in `build-a-house/`.
 
 **Flick Archery** is a pass-the-phone archery game for 1 to 6 players. Flick up to shoot: flick speed sets the power, the flick's angle aims, and a curved swipe bends the arrow against the wind. Three rounds (15 m calm, 25 m breezy, 35 m gusty with a moving target), everyone gets the same wind, and the highest accuracy wins. Everything is inside `flick-archery/index.html`.
+
+**Log Cabin Farm** is a 2D farm game, made from a young designer's notes. Ride the tractor over the field to plow it, tap plowed dirt to plant, tap your crops to water them (each stage needs water), and tap ripe crops to pick them. You start with one seed each of corn, wheat, pumpkin and carrot; sell your crops at the market stand to buy seed packets. In the log cabin you name your farm cat, stroke it to pet it and tap the food bag to feed it. Everything is inside `log-cabin-farm/index.html`.
 
 ## Play locally
 
@@ -59,6 +62,8 @@ Start a small web server in this folder (for example `python3 -m http.server`) a
 | `acorn-run/cover.jpg` | Acorn Run's picture on the arcade menu |
 | `flick-archery/index.html` | Flick Archery: one self-contained page |
 | `flick-archery/cover.jpg` | Flick Archery's picture on the arcade menu |
+| `log-cabin-farm/index.html` | Log Cabin Farm: one self-contained page (all art is drawn in code) |
+| `log-cabin-farm/cover.jpg` | Log Cabin Farm's picture on the arcade menu |
 | `build-a-house/` | Build a House: `index.html`, styles in `css/`, code in `js/`, and `cover.jpg` |
 | `netlify.toml` | Netlify hosting settings (no build step) |
 
