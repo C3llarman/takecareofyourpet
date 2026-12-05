@@ -133,6 +133,7 @@
       <li>⛽ <b>Park at the fuel pump</b> to fill up the tractor.</li>
       <li>🪙 <b>Sell crops at the market</b> to buy seed packets, compost and fuel.</li>
       <li>🏡 <b>Go in your log cabin</b> to pet and feed your farm cat.</li>
+      <li>⚠️ <b>Watch your money!</b> If you can't afford the seeds, fuel or compost to grow again, your farm closes.</li>
     </ol>
     <p class="sub">You start with one seed of each: 🌽 corn, 🌾 wheat, 🎃 pumpkin and 🥕 carrot.</p>
     <button class="big-btn closebtn" id="play">Let's farm!</button>
@@ -151,6 +152,18 @@
     <h3>Farm supplies</h3>
     <div class="rows" id="supRows"></div>
     <button class="big-btn green closebtn" id="mClose">Back to the farm</button>
+  </div>
+</div>
+
+<!-- game over -->
+<div class="screen" id="over">
+  <div class="card">
+    <h1 style="color:#9a2a1a">Farm Closed</h1>
+    <p class="sub" id="overWhy"></p>
+    <div class="rows" id="overStats"></div>
+    <p class="sub" id="overBest"></p>
+    <p class="sub">Tip: plow lots of squares in one trip, plant them together, and keep a few coins for fuel.</p>
+    <button class="big-btn closebtn" id="again">Start a new farm</button>
   </div>
 </div>
 
@@ -206,6 +219,7 @@ function freshState(){
   for (let i=0;i<COLS*ROWS;i++) plots.push({s:'grass', f:4});
   return {
     coins:10, fuel:60, compost:0, tool:'plow',
+    stats:{earned:0, fuel:0, harvests:0, start:Date.now()}, best:0, over:false,
     seeds:{corn:1,wheat:1,pumpkin:1,carrot:1},
     crops:{corn:0,wheat:0,pumpkin:0,carrot:0},
     plots,
@@ -223,6 +237,7 @@ try {
     S = Object.assign(freshState(), raw);
     S.cat = Object.assign(freshState().cat, raw.cat || {});
     for (const p of S.plots) if (p.f === undefined) p.f = 4;
+    S.over = false; S.stats = Object.assign(freshState().stats, raw.stats || {});
     // time passed while away: watered crops finish their current stage; cat gets a bit hungry
     const away = Math.max(0, (Date.now() - (raw.t || Date.now())) / 1000);
     for (const p of S.plots) if (p.s === 'crop' && p.wet && p.stage < 3) {
@@ -358,16 +373,55 @@ function blocked(x, y){
   if (Math.hypot(x-L.pump.x, y-L.pump.y) < 40) return true;
   return false;
 }
-function broke(){
-  // nothing to sell, nothing growing and too poor for a fuel can: a neighbor helps out so you are never stuck
-  return S.coins < CAN.price && !ORDER.some(k => S.crops[k] > 0) && !S.plots.some(p => p.s === 'crop');
+// Can this farmer still make money? Walks through what they would have to buy, cheapest first.
+function canStillFarm(){
+  if (ORDER.some(k => S.crops[k] > 0)) return true;                 // crops to sell
+  if (S.plots.some(p => p.s === 'crop')) return true;               // crops growing
+  let c = S.coins;
+  if (!ORDER.some(k => S.seeds[k] > 0)) {                           // need a seed packet
+    const cheapest = Math.min(...ORDER.map(k => CROPS[k].packet));
+    if (c < cheapest) return false; c -= cheapest;
+  }
+  if (S.plots.some(p => p.s === 'plowed' && p.f > 0)) return true;  // somewhere to plant now
+  // otherwise the tractor has to run: enough fuel to start it and work a square
+  const need = START_FUEL + 6;
+  if (!(T.riding && S.fuel > 2) && S.fuel < need) {   // a running tractor can still finish its trip
+    const cost = Math.ceil((need - S.fuel) / CAN.fuel) * CAN.price;
+    if (c < cost) return false; c -= cost;
+  }
+  if (S.plots.some(p => (p.s === 'grass' || p.s === 'stubble') && p.f > 0)) return true;
+  // every square is worn out: needs compost
+  return S.compost > 0 || c >= COMPOST.price;
 }
+function gameOver(){
+  if (S.over) return;
+  S.over = true; T.riding = false; setEngine(0);
+  const st = S.stats, mins = Math.max(1, Math.round((Date.now() - st.start) / 60000));
+  S.best = Math.max(S.best || 0, st.earned);
+  let why = 'You ran out of money and can\'t keep the farm going.';
+  if (!ORDER.some(k => S.seeds[k] > 0) && S.coins < 10) why = 'No seeds left and not enough coins to buy any.';
+  else if (S.fuel < START_FUEL + 6) why = 'The tractor is out of fuel and there\'s no money to buy more.';
+  else if (S.plots.every(p => p.f <= 0)) why = 'The soil is worn out and there\'s no money for compost.';
+  $('overWhy').textContent = why;
+  $('overStats').innerHTML = [
+    ['🪙', 'Coins earned', st.earned], ['🧺', 'Crops picked', st.harvests],
+    ['⛽', 'Fuel bought', Math.round(st.fuel)], ['⏱️', 'Minutes farming', mins],
+  ].map(r => `<div class="row"><span class="em">${r[0]}</span><span class="nm">${r[1]}</span><b style="font-size:20px">${r[2]}</b></div>`).join('');
+  $('overBest').textContent = st.earned >= S.best && st.earned > 0 ? '🏆 That\'s your best farm yet!' : `🏆 Best farm: ${S.best} coins earned`;
+  tone(392,.3,'triangle',.12); tone(330,.3,'triangle',.12,null,.3); tone(262,.6,'triangle',.12,null,.6);
+  $('over').classList.add('on'); save();
+}
+$('again').addEventListener('click', () => {
+  const keep = {cat:S.cat, best:S.best, sound:S.sound, step:5};
+  S = Object.assign(freshState(), keep);
+  T.x = L.park.x; T.y = L.park.y; T.a = L.park.a; tracks.length = 0;
+  $('over').classList.remove('on'); toast('A fresh start! Spend your coins wisely. 🌱'); updateHUD(); save();
+});
 function toggleRide(){
   audio(); T.tx = null; T.v = 0;
   if (!T.riding) {
     if (S.fuel < START_FUEL) {
-      if (broke()) { S.fuel = Math.min(FUEL_MAX, S.fuel + 30); toast('Your neighbor brought you a can of fuel. Use it wisely! ⛽'); }
-      else { SFX.nope(); tone(90,.4,'sawtooth',.1,60); toast('Not enough fuel to start! Buy a fuel can at the market, or sell some crops. ⛽'); updateHUD(); return; }
+      { SFX.nope(); tone(90,.4,'sawtooth',.1,60); toast('Not enough fuel to start! Buy a fuel can at the market, or sell some crops. ⛽'); updateHUD(); return; }
     }
     T.riding = true; S.fuel -= START_FUEL; T.trip = START_FUEL; T.tripId = (T.tripId || 0) + 1;
     // engine cranking
@@ -390,7 +444,7 @@ function fillUp(){
   if (need <= 0) { toast('The tank is already full! ⛽'); return; }
   if (units <= 0) { SFX.nope(); toast('No coins for fuel. Sell some crops at the market! 🧺'); return; }
   const price = Math.ceil(units / PUMP_PER_COIN);
-  S.coins -= price; S.fuel = Math.min(FUEL_MAX, S.fuel + units);
+  S.coins -= price; S.fuel = Math.min(FUEL_MAX, S.fuel + units); S.stats.fuel += units;
   noise(.8,.12,900,.6); SFX.coin(); float(T.x, T.y-50, `+${units} ⛽  -${price} 🪙`);
   updateHUD(); save();
 }
@@ -487,7 +541,7 @@ function tapPlot(i){
     if (p.stage >= 3) {
       const cr = CROPS[p.type];
       const n = Math.max(1, cr.yield + (p.f >= 5 ? 1 : 0) - (p.f <= 1 ? 1 : 0));   // rich soil gives a bonus
-      S.crops[p.type] += n;
+      S.crops[p.type] += n; S.stats.harvests += n;
       S.plots[i] = {s:'stubble', f:Math.max(0, p.f - DRAIN[p.type]), prev:p.type}; // picking leaves the ground hard and a bit more tired
       SFX.pop(); float(c.x, c.y-20, '+' + n + ' ' + cr.em + (p.f >= 5 ? ' rich soil!' : ''));
       for (let k=0;k<12;k++) parts.push({x:c.x, y:c.y, vx:(Math.random()-.5)*200, vy:-80-Math.random()*120, life:.8, col:['#ffd84a','#fff3a0','#9be36b'][k%3], r:3+Math.random()*3, g:300});
@@ -1262,13 +1316,13 @@ $('market').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.sell) {
     const k = b.dataset.sell, n = b.dataset.n === 'all' ? S.crops[k] : 1;
-    S.crops[k] -= n; S.coins += n*CROPS[k].sell; SFX.coin(); if (S.step < 5) S.step = 5;
+    S.crops[k] -= n; S.coins += n*CROPS[k].sell; S.stats.earned += n*CROPS[k].sell; SFX.coin(); if (S.step < 5) S.step = 5;
   } else if (b.dataset.buy) {
     const k = b.dataset.buy; S.coins -= CROPS[k].packet; S.seeds[k] += 3; S.sel = k; SFX.plant(); tone(880,.12,'sine',.08,null,.08);
   } else if (b.dataset.sup === 'compost') {
     S.coins -= COMPOST.price; S.compost += COMPOST.loads; SFX.plant();
   } else if (b.dataset.sup === 'can') {
-    S.coins -= CAN.price; S.fuel = Math.min(FUEL_MAX, S.fuel + CAN.fuel); noise(.6,.1,900,.6); SFX.coin();
+    S.coins -= CAN.price; S.fuel = Math.min(FUEL_MAX, S.fuel + CAN.fuel); S.stats.fuel += CAN.fuel; noise(.6,.1,900,.6); SFX.coin();
   }
   renderMarket(); updateHUD(); save();
 });
@@ -1304,7 +1358,7 @@ function frame(now){
     if (scene === 'farm') updateTractor(dt); else setEngine(0);
     updatePlots(dt); updateCat(dt); updateFx(dt);
   }
-  hudT -= dt; if (hudT <= 0) { hudT = .25; updateHUD(); }
+  hudT -= dt; if (hudT <= 0) { hudT = .25; updateHUD(); if (!anyScreen() && !S.over && !canStillFarm()) gameOver(); }
   if (scene === 'farm') { drawFarm(t); } else { drawCabinInside(t); }
   requestAnimationFrame(frame);
 }
