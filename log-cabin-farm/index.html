@@ -24,6 +24,10 @@
   .home img{display:block;width:46px;height:46px;border-radius:50%;box-shadow:0 3px 8px rgba(0,0,0,.3)}
   .pill{background:rgba(255,250,235,.95);border-radius:999px;padding:6px 12px;font-weight:900;font-size:17px;box-shadow:0 3px 0 rgba(0,0,0,.18);display:flex;align-items:center;gap:6px;white-space:nowrap}
   .pill.coins{color:#8a5c00}
+  .pill.fuel{color:#9a2a1a}
+  .pill.fuel.low{background:#ffd3c8;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.55}}
+  @media(max-width:480px){.pill{font-size:14px;padding:5px 9px}.basket span{font-size:12px}}
   .basket{display:flex;gap:4px;flex-wrap:wrap}
   .basket span{background:rgba(255,250,235,.9);border-radius:999px;padding:3px 8px;font-weight:900;font-size:14px}
   .spacer{flex:1}
@@ -90,6 +94,8 @@
 <div class="top">
   <a class="home" href="../" aria-label="Back to Elk Leaf Arcade" title="Back to Elk Leaf Arcade"><img src="../badge.webp" width="52" height="52" alt=""></a>
   <div class="pill coins" id="coins">🪙 0</div>
+  <div class="pill fuel" id="fuel" title="Tractor fuel">⛽ 0</div>
+  <div class="pill" id="compost" title="Compost loads">🟤 0</div>
   <div class="basket" id="basket"></div>
   <div class="spacer"></div>
   <button class="icon-btn" id="sound" aria-label="Sound on or off">🔊</button>
@@ -101,6 +107,8 @@
 
 <div class="bottom" id="farmBar">
   <div class="seeds" id="seeds"></div>
+  <button class="big-btn blue hidden" id="tool">🔧 Plow</button>
+  <button class="big-btn hidden" id="fill">⛽ Fill up</button>
   <button class="big-btn hidden" id="hop">Hop off 🚜</button>
 </div>
 <div class="bottom hidden" id="cabinBar">
@@ -117,11 +125,13 @@
     <h1>Log Cabin Farm</h1>
     <p class="sub">Plow, plant, water, harvest… and take care of your farm cat!</p>
     <ol class="howto">
-      <li>🚜 <b>Ride the tractor</b> over the field to plow it.</li>
+      <li>🚜 <b>Ride the tractor</b> over the field to plow it. Starting the engine burns fuel, so plow lots of squares in one trip!</li>
       <li>🌱 <b>Tap the plowed dirt</b> to plant a seed.</li>
       <li>💧 <b>Tap your crops</b> to water them so they grow.</li>
-      <li>🧺 <b>Tap ripe crops</b> to pick them.</li>
-      <li>🪙 <b>Sell crops at the market</b> to buy seed packets.</li>
+      <li>🧺 <b>Tap ripe crops</b> to pick them. Picked squares go hard, so plow them again.</li>
+      <li>🟤 <b>Crops tire out the soil.</b> Hook up the spreader and drive compost onto tired squares.</li>
+      <li>⛽ <b>Park at the fuel pump</b> to fill up the tractor.</li>
+      <li>🪙 <b>Sell crops at the market</b> to buy seed packets, compost and fuel.</li>
       <li>🏡 <b>Go in your log cabin</b> to pet and feed your farm cat.</li>
     </ol>
     <p class="sub">You start with one seed of each: 🌽 corn, 🌾 wheat, 🎃 pumpkin and 🥕 carrot.</p>
@@ -138,6 +148,8 @@
     <div class="rows" id="sellRows"></div>
     <h3>Buy seed packets <small style="font-family:Nunito;font-size:13px;opacity:.7">(3 seeds in each)</small></h3>
     <div class="rows" id="buyRows"></div>
+    <h3>Farm supplies</h3>
+    <div class="rows" id="supRows"></div>
     <button class="big-btn green closebtn" id="mClose">Back to the farm</button>
   </div>
 </div>
@@ -175,6 +187,11 @@ const CROPS = {
   carrot:  {name:'Carrot',  em:'🥕', grow:6,  yield:2, sell:4,  packet:10},
 };
 const ORDER = ['corn','wheat','pumpkin','carrot'];
+const DRAIN = {corn:2, wheat:1, pumpkin:2, carrot:1};   // how much each harvest tires the soil
+const FUEL_MAX = 100, START_FUEL = 10;                    // starting the engine gulps fuel
+const PUMP_PER_COIN = 4;                                 // pump: 1 coin buys 4 fuel
+const CAN = {fuel:20, price:7}, COMPOST = {loads:4, price:8};
+const growMul = f => f >= 3 ? 1 : f >= 1 ? 1.6 : 2.5;
 const COLS = 5, ROWS = 4;
 const SAVE_KEY = 'logCabinFarm';
 const COATS = [
@@ -186,9 +203,9 @@ const COATS = [
 // ---------- state ----------
 function freshState(){
   const plots = [];
-  for (let i=0;i<COLS*ROWS;i++) plots.push({s:'grass'});
+  for (let i=0;i<COLS*ROWS;i++) plots.push({s:'grass', f:4});
   return {
-    coins:0,
+    coins:10, fuel:60, compost:0, tool:'plow',
     seeds:{corn:1,wheat:1,pumpkin:1,carrot:1},
     crops:{corn:0,wheat:0,pumpkin:0,carrot:0},
     plots,
@@ -205,10 +222,11 @@ try {
   if (raw && raw.plots && raw.plots.length === COLS*ROWS) {
     S = Object.assign(freshState(), raw);
     S.cat = Object.assign(freshState().cat, raw.cat || {});
+    for (const p of S.plots) if (p.f === undefined) p.f = 4;
     // time passed while away: watered crops finish their current stage; cat gets a bit hungry
     const away = Math.max(0, (Date.now() - (raw.t || Date.now())) / 1000);
     for (const p of S.plots) if (p.s === 'crop' && p.wet && p.stage < 3) {
-      p.g += away; if (p.g >= CROPS[p.type].grow) { p.stage++; p.g = 0; p.wet = false; }
+      p.g += away; if (p.g >= CROPS[p.type].grow * growMul(p.f)) { p.stage++; p.g = 0; p.wet = false; }
     }
     S.cat.food = Math.max(Math.min(S.cat.food, 30), S.cat.food - away / 8);
     S.cat.love = Math.max(Math.min(S.cat.love, 30), S.cat.love - away / 20);
@@ -280,6 +298,7 @@ function farmLayout(portrait){
     cabin:{x:30, y:110, w:250, h:200},
     market:{x:390, y:130, w:220, h:170},
     park:{x:190, y:860, a:0},
+    pump:{x:70, y:820},
     pond:{x:480, y:900, rx:110, ry:62},
     trees:[[600,360],[610,520],[28,460],[30,650],[40,960],[600,720],[330,1010],[560,1030]],
   };
@@ -289,6 +308,7 @@ function farmLayout(portrait){
     cabin:{x:60, y:110, w:270, h:210},
     market:{x:930, y:180, w:210, h:170},
     park:{x:220, y:470, a:0},
+    pump:{x:100, y:500},
     pond:{x:960, y:560, rx:130, ry:70},
     trees:[[30,420],[40,600],[150,660],[380,650],[1150,420],[700,660],[560,690],[1160,690],[360,90]],
   };
@@ -313,7 +333,7 @@ function fitView(){
 function toWorld(px, py){ return {x:(px - view.ox)/view.s, y:(py - view.oy)/view.s}; }
 
 // ---------- tractor ----------
-const T = {x:200, y:470, a:0, v:0, riding:false, tx:null, ty:null, puff:0, wob:0};
+const T = {x:200, y:470, a:0, v:0, riding:false, tx:null, ty:null, puff:0, wob:0, trip:0, tripPlots:0, tripId:0};
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.key] = true;
@@ -335,14 +355,44 @@ function blocked(x, y){
   if (x < r || y < r+40 || x > L.W - r || y > L.H - r) return true;
   for (const o of obstacles()) if (x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r) return true;
   for (const [tx,ty] of L.trees) if (Math.hypot(x-tx, y-ty) < 40) return true;
+  if (Math.hypot(x-L.pump.x, y-L.pump.y) < 40) return true;
   return false;
 }
+function broke(){
+  // nothing to sell, nothing growing and too poor for a fuel can: a neighbor helps out so you are never stuck
+  return S.coins < CAN.price && !ORDER.some(k => S.crops[k] > 0) && !S.plots.some(p => p.s === 'crop');
+}
 function toggleRide(){
-  T.riding = !T.riding; T.tx = null; T.v = 0;
-  audio();
-  if (T.riding) { tone(120,.3,'sawtooth',.12,60); toast('Brrrm! Tap or drag where to drive. 🚜'); }
-  else setEngine(0);
+  audio(); T.tx = null; T.v = 0;
+  if (!T.riding) {
+    if (S.fuel < START_FUEL) {
+      if (broke()) { S.fuel = Math.min(FUEL_MAX, S.fuel + 30); toast('Your neighbor brought you a can of fuel. Use it wisely! ⛽'); }
+      else { SFX.nope(); tone(90,.4,'sawtooth',.1,60); toast('Not enough fuel to start! Buy a fuel can at the market, or sell some crops. ⛽'); updateHUD(); return; }
+    }
+    T.riding = true; S.fuel -= START_FUEL; T.trip = START_FUEL; T.tripId = (T.tripId || 0) + 1;
+    // engine cranking
+    for (let k=0;k<4;k++) tone(70+k*8,.12,'sawtooth',.13,50,k*.13);
+    tone(110,.5,'sawtooth',.14,70,.5);
+    float(T.x, T.y-50, '-' + START_FUEL + ' ⛽ start-up');
+    for (let k=0;k<8;k++) parts.push({x:T.x, y:T.y-20, vx:(Math.random()-.5)*60, vy:-40-Math.random()*40, life:1.2, col:'rgba(70,70,70,.55)', r:8, grow:14, g:0});
+    if (S.step < 1) toast('Brrrm! Tap or drag where to drive. 🚜');
+  } else {
+    T.riding = false; setEngine(0);
+    const used = Math.round(T.trip);
+    toast(`That trip used ⛽ ${used} fuel (about 🪙 ${Math.ceil(used/PUMP_PER_COIN)}).` + (T.tripPlots ? ` Worked ${T.tripPlots} square${T.tripPlots>1?'s':''}.` : ''));
+    T.tripPlots = 0;
+  }
   updateHUD();
+}
+function nearPump(){ return Math.hypot(T.x - L.pump.x, T.y - L.pump.y) < 95; }
+function fillUp(){
+  const need = Math.floor(FUEL_MAX - S.fuel), units = Math.min(need, S.coins * PUMP_PER_COIN);
+  if (need <= 0) { toast('The tank is already full! ⛽'); return; }
+  if (units <= 0) { SFX.nope(); toast('No coins for fuel. Sell some crops at the market! 🧺'); return; }
+  const price = Math.ceil(units / PUMP_PER_COIN);
+  S.coins -= price; S.fuel = Math.min(FUEL_MAX, S.fuel + units);
+  noise(.8,.12,900,.6); SFX.coin(); float(T.x, T.y-50, `+${units} ⛽  -${price} 🪙`);
+  updateHUD(); save();
 }
 function updateTractor(dt){
   if (!T.riding) { T.v *= .8; return; }
@@ -362,7 +412,12 @@ function updateTractor(dt){
       throttle = d < 14 ? 0 : Math.max(.25, Math.cos(diff)) * Math.min(1, d/60);
     }
   }
-  const maxV = 170;
+  const maxV = 190;
+  if (S.fuel <= 0) {
+    S.fuel = 0; T.v = 0; T.tx = null; setEngine(0);
+    tone(80,.6,'sawtooth',.12,40); T.riding = false;
+    toast('Sputter… out of fuel! Buy a fuel can at the market. ⛽'); updateHUD(); return;
+  }
   T.v += (throttle*maxV - T.v) * Math.min(1, dt*3);
   T.a += turn * 2.6 * dt * (Math.abs(T.v) > 5 ? 1 : .6) * (T.v < 0 ? -1 : 1);
   const nx = T.x + Math.cos(T.a)*T.v*dt, ny = T.y + Math.sin(T.a)*T.v*dt;
@@ -372,18 +427,30 @@ function updateTractor(dt){
   else { T.v = 0; if (T.tx !== null) T.tx = null; }
   T.wob += Math.abs(T.v)*dt*.15;
   setEngine(Math.min(1, Math.abs(T.v)/maxV) * .8 + .2);
-  // plow behind the tractor
+  const burn = (.12 + .85*Math.abs(T.v)/maxV) * dt;   // idling burns a little, driving burns more
+  S.fuel = Math.max(0, S.fuel - burn); T.trip += burn;
+  // tyre tracks
+  T.track = (T.track || 0) + Math.abs(T.v)*dt;
+  if (T.track > 12) { T.track = 0; tracks.push({x:T.x, y:T.y, a:T.a, t:0}); if (tracks.length > 600) tracks.shift(); }
+  // the implement behind the tractor works the ground
   if (Math.abs(T.v) > 8) {
     for (const off of [-16, 16]) {
       const px = T.x - Math.cos(T.a)*46 - Math.sin(T.a)*off, py = T.y - Math.sin(T.a)*46 + Math.cos(T.a)*off;
       const i = plotAt(px, py);
-      if (i >= 0 && S.plots[i].s === 'grass') {
-        S.plots[i] = {s:'plowed'}; SFX.plow();
-        const c = plotCenter(i);
+      if (i < 0) continue;
+      const p = S.plots[i], c = plotCenter(i);
+      if (S.tool === 'plow' && (p.s === 'grass' || p.s === 'stubble')) {
+        S.plots[i] = {s:'plowed', f:p.f}; SFX.plow(); T.tripPlots = (T.tripPlots||0) + 1;
         for (let k=0;k<10;k++) parts.push({x:c.x+(Math.random()-.5)*60, y:c.y+(Math.random()-.5)*60, vx:(Math.random()-.5)*80, vy:-40-Math.random()*80, life:.7, col:'#7a4d2a', r:4+Math.random()*4, g:200});
         if (S.step === 0) S.step = 1;
+      } else if (S.tool === 'spread' && p.s !== 'crop' && p.f < 5 && p.sp !== T.tripId) {
+        if (S.compost <= 0) { if (!T.warned) { toast('The spreader is empty! Buy compost at the market. 🟤'); T.warned = true; } continue; }
+        S.compost--; p.f = Math.min(5, p.f + 3); p.sp = T.tripId; T.tripPlots = (T.tripPlots||0) + 1;
+        noise(.25,.12,400,.8); float(c.x, c.y-20, '+🟤 soil');
+        for (let k=0;k<14;k++) parts.push({x:c.x+(Math.random()-.5)*70, y:c.y+(Math.random()-.5)*70, vx:(Math.random()-.5)*60, vy:-60-Math.random()*60, life:.8, col:k%2?'#4a2e14':'#6b4a22', r:3+Math.random()*3, g:220});
       }
     }
+    if (S.tool === 'spread' && S.compost > 0 && Math.random() < .5) parts.push({x:T.x - Math.cos(T.a)*58, y:T.y - Math.sin(T.a)*58, vx:(Math.random()-.5)*90, vy:(Math.random()-.5)*90, life:.4, col:'#5a3a1c', r:2.5, g:0});
     // exhaust puffs
     T.puff -= dt;
     if (T.puff <= 0) { T.puff = .18; parts.push({x:T.x+Math.cos(T.a)*6-Math.sin(T.a)*-14, y:T.y+Math.sin(T.a)*6+Math.cos(T.a)*-14-30, vx:(Math.random()-.5)*20, vy:-30, life:1, col:'rgba(90,90,90,.5)', r:6, grow:10, g:0}); }
@@ -401,14 +468,17 @@ function plotCenter(i){ const f = L.field; return {x:f.x + (i%COLS + .5)*f.t, y:
 function tapPlot(i){
   const p = S.plots[i], c = plotCenter(i);
   if (p.s === 'grass') { SFX.nope(); toast('Plow this ground with the tractor first! 🚜'); bump(i); return; }
+  if (p.s === 'stubble') { SFX.nope(); toast('This ground went hard after the harvest. Plow it again with the tractor! 🚜'); bump(i); return; }
   if (p.s === 'plowed') {
+    if (p.f <= 0) { SFX.nope(); toast('This soil is worn out! Spread compost on it with the tractor. 🟤'); bump(i); return; }
     let type = S.sel;
     if (!S.seeds[type]) {
       const other = ORDER.find(k => S.seeds[k] > 0);
       if (!other) { SFX.nope(); toast('No seeds left! Sell crops at the market to buy seed packets. 🧺'); bump(i); return; }
       SFX.nope(); toast('Out of ' + CROPS[type].name.toLowerCase() + ' seeds. Pick another seed or buy more at the market.'); bump(i); return;
     }
-    S.seeds[type]--; S.plots[i] = {s:'crop', type, stage:0, g:0, wet:false};
+    S.seeds[type]--; S.plots[i] = {s:'crop', type, stage:0, g:0, wet:false, f:p.f};
+    if (p.f <= 2) toast('Tired soil: this crop will grow slowly. Compost makes it rich again! 🟤');
     SFX.plant(); float(c.x, c.y-20, '🌱');
     if (S.step < 2) S.step = 2;
     updateHUD(); return;
@@ -416,9 +486,10 @@ function tapPlot(i){
   if (p.s === 'crop') {
     if (p.stage >= 3) {
       const cr = CROPS[p.type];
-      S.crops[p.type] += cr.yield;
-      S.plots[i] = {s:'plowed'}; // the soil stays plowed, ready for the next seed
-      SFX.pop(); float(c.x, c.y-20, '+' + cr.yield + ' ' + cr.em);
+      const n = Math.max(1, cr.yield + (p.f >= 5 ? 1 : 0) - (p.f <= 1 ? 1 : 0));   // rich soil gives a bonus
+      S.crops[p.type] += n;
+      S.plots[i] = {s:'stubble', f:Math.max(0, p.f - DRAIN[p.type]), prev:p.type}; // picking leaves the ground hard and a bit more tired
+      SFX.pop(); float(c.x, c.y-20, '+' + n + ' ' + cr.em + (p.f >= 5 ? ' rich soil!' : ''));
       for (let k=0;k<12;k++) parts.push({x:c.x, y:c.y, vx:(Math.random()-.5)*200, vy:-80-Math.random()*120, life:.8, col:['#ffd84a','#fff3a0','#9be36b'][k%3], r:3+Math.random()*3, g:300});
       if (S.step < 4) S.step = 4;
       updateHUD(); return;
@@ -438,7 +509,7 @@ function updatePlots(dt){
     if (p.pop) p.pop = Math.max(0, p.pop - dt*3);
     if (p.s !== 'crop' || p.stage >= 3 || !p.wet) continue;
     p.g += dt;
-    if (p.g >= CROPS[p.type].grow) {
+    if (p.g >= CROPS[p.type].grow * growMul(p.f)) {
       p.stage++; p.g = 0; p.wet = false; p.pop = 1; SFX.grow();
       if (p.stage === 3) { const c = plotCenter(i); float(c.x, c.y-40, 'Ready! ✨'); }
     }
@@ -446,7 +517,7 @@ function updatePlots(dt){
 }
 
 // ---------- effects ----------
-const parts = [], floats = [], water = [];
+const parts = [], floats = [], water = [], tracks = [];
 function float(x, y, txt){ floats.push({x, y, txt, t:0}); }
 function updateFx(dt){
   for (let i=parts.length-1;i>=0;i--) {
@@ -456,6 +527,7 @@ function updateFx(dt){
   }
   for (let i=floats.length-1;i>=0;i--) { floats[i].t += dt; if (floats[i].t > 1.3) floats.splice(i,1); }
   for (let i=water.length-1;i>=0;i--) { water[i].t += dt; if (water[i].t > .8) water.splice(i,1); }
+  for (let i=tracks.length-1;i>=0;i--) { tracks[i].t += dt; if (tracks[i].t > 25) tracks.splice(i,1); }
 }
 
 // ---------- seeded scenery ----------
@@ -618,11 +690,26 @@ function drawPlot(i, t){
     const r = rng(i*31+7);
     ctx.beginPath(); for (let k=0;k<7;k++) { const gx = x+10+r()*(s-20), gy = y+14+r()*(s-20); ctx.moveTo(gx, gy); ctx.lineTo(gx-3, gy-9); ctx.moveTo(gx, gy); ctx.lineTo(gx+3, gy-9); } ctx.stroke();
   } else {
-    const wet = p.s === 'crop' && p.wet;
-    ctx.fillStyle = wet ? '#5a3618' : '#8a5a32'; ctx.fillRect(x, y, s, s);
-    ctx.fillStyle = wet ? '#4a2c12' : '#73482a';
-    for (let k=0;k<4;k++) { rr(x+6, y+10+k*22, s-12, 9, 5); ctx.fill(); }
-    if (wet) { ctx.fillStyle = 'rgba(120,190,255,.18)'; ctx.fillRect(x, y, s, s); }
+    const wet = p.s === 'crop' && p.wet, f = Math.max(0, Math.min(5, p.f));
+    ctx.fillStyle = SOIL[f]; ctx.fillRect(x, y, s, s);
+    if (p.s === 'stubble') {
+      // hard, cracked ground with stubs of the last crop
+      ctx.strokeStyle = 'rgba(60,35,15,.45)'; ctx.lineWidth = 2; const r = rng(i*17+3);
+      ctx.beginPath(); for (let k=0;k<4;k++) { let cx2 = x+10+r()*(s-20), cy2 = y+10+r()*(s-20); ctx.moveTo(cx2, cy2); for (let j=0;j<3;j++) { cx2 += (r()-.5)*26; cy2 += (r()-.5)*26; ctx.lineTo(cx2, cy2); } } ctx.stroke();
+      ctx.strokeStyle = p.prev === 'carrot' || p.prev === 'pumpkin' ? '#8aa05a' : '#d9b860'; ctx.lineWidth = 3;
+      ctx.beginPath(); for (let k=0;k<9;k++) { const sx = x+14+(k%3)*30+r()*8, sy = y+22+Math.floor(k/3)*26; ctx.moveTo(sx, sy); ctx.lineTo(sx+2, sy-9); } ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,.16)';
+      for (let k=0;k<4;k++) { rr(x+6, y+10+k*22, s-12, 9, 5); ctx.fill(); }
+    }
+    if (wet) { ctx.fillStyle = 'rgba(20,30,80,.28)'; ctx.fillRect(x, y, s, s); ctx.fillStyle = 'rgba(120,190,255,.15)'; ctx.fillRect(x, y, s, s); }
+  }
+  // soil richness pips (always on worked ground; on grass only when the spreader is hooked up)
+  if (p.s !== 'grass' || (T.riding && S.tool === 'spread')) {
+    const f = Math.max(0, Math.min(5, p.f));
+    ctx.fillStyle = 'rgba(255,250,235,.85)'; rr(x+4, y+s-16, 58, 12, 6); ctx.fill();
+    for (let k=0;k<5;k++) circ(x+12+k*10.5, y+s-10, 3.6, k < f ? (f <= 1 ? '#d9452f' : '#5a3a1c') : 'rgba(90,60,30,.22)');
+    if (f <= 1 && p.s !== 'crop') { ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(f ? 'tired' : 'worn out', x+66, y+s-10); ctx.fillStyle = '#b3301e'; ctx.fillText(f ? 'tired' : 'worn out', x+66, y+s-10); }
   }
   ctx.strokeStyle = 'rgba(60,35,15,.35)'; ctx.lineWidth = 2; ctx.strokeRect(x+1, y+1, s-2, s-2);
   if (p.s === 'crop') {
@@ -633,7 +720,7 @@ function drawPlot(i, t){
     if (p.stage < 3) {
       // growth ring + needs-water drop
       if (p.wet) {
-        const k = p.g / CROPS[p.type].grow;
+        const k = p.g / (CROPS[p.type].grow * growMul(p.f));
         ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.arc(x+s-14, y+14, 9, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke();
       } else {
@@ -648,6 +735,7 @@ function drawPlot(i, t){
   }
   ctx.restore();
 }
+const SOIL = ['#bfa274','#a9875a','#946d44','#7f5835','#6b4628','#57371d'];  // tired → rich
 function star(x, y, r){
   ctx.fillStyle = '#fff6a8'; ctx.beginPath();
   for (let k=0;k<8;k++) { const a = k*Math.PI/4, rr2 = k%2 ? r*.35 : r; ctx.lineTo(x+Math.cos(a)*rr2, y+Math.sin(a)*rr2); }
@@ -703,10 +791,17 @@ function drawTractor(t){
   ctx.save(); ctx.translate(T.x, T.y); ctx.rotate(T.a);
   const bounce = T.riding && Math.abs(T.v) > 5 ? Math.sin(T.wob*8)*1.2 : 0;
   ell(0, 6, 56, 34, 'rgba(0,0,0,.2)');
-  // plow behind
-  ctx.fillStyle = '#6e6e72'; ctx.fillRect(-58, -26, 10, 52);
-  ctx.fillStyle = '#8e8e94'; for (const dy of [-22,-8,6,20]) { ctx.beginPath(); ctx.moveTo(-50, dy-4); ctx.lineTo(-64, dy); ctx.lineTo(-50, dy+4); ctx.fill(); }
-  ctx.fillStyle = '#555'; ctx.fillRect(-48, -3, 14, 6);
+  if (S.tool === 'spread') {
+    // compost spreader: a hopper with a spinning disc
+    ctx.fillStyle = '#555'; ctx.fillRect(-48, -3, 14, 6);
+    ctx.fillStyle = '#2f6fa8'; rr(-76, -26, 30, 52, 5); ctx.fill();
+    ctx.fillStyle = S.compost > 0 ? '#4a2e14' : '#1f4f7a'; rr(-72, -22, 22, 44, 4); ctx.fill();
+    ctx.save(); ctx.translate(-80, 0); ctx.rotate(t*12); ctx.fillStyle = '#999'; ctx.fillRect(-9, -2, 18, 4); ctx.fillRect(-2, -9, 4, 18); ctx.restore();
+  } else {
+    ctx.fillStyle = '#6e6e72'; ctx.fillRect(-58, -26, 10, 52);
+    ctx.fillStyle = '#8e8e94'; for (const dy of [-22,-8,6,20]) { ctx.beginPath(); ctx.moveTo(-50, dy-4); ctx.lineTo(-64, dy); ctx.lineTo(-50, dy+4); ctx.fill(); }
+    ctx.fillStyle = '#555'; ctx.fillRect(-48, -3, 14, 6);
+  }
   // wheels
   ctx.fillStyle = '#222';
   rr(-34, -36, 34, 14, 5); ctx.fill(); rr(-34, 22, 34, 14, 5); ctx.fill();
@@ -767,18 +862,40 @@ function drawFx(){
   ctx.globalAlpha = 1;
 }
 
+function drawPump(t){
+  const {x, y} = L.pump;
+  ell(x, y+22, 30, 9, 'rgba(0,0,0,.2)');
+  ctx.fillStyle = '#9a9a9a'; rr(x-26, y+12, 52, 12, 4); ctx.fill();
+  ctx.fillStyle = '#d23a2c'; rr(x-18, y-44, 36, 60, 7); ctx.fill();
+  ctx.fillStyle = '#ffefc2'; rr(x-12, y-36, 24, 18, 3); ctx.fill();
+  ctx.fillStyle = '#3a2a18'; ctx.font = '900 11px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.round(S.fuel), x, y-27);
+  circ(x, y-54, 11, '#ffe07a'); ctx.font = '14px sans-serif'; ctx.fillText('⛽', x, y-54);
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x+18, y-6); ctx.quadraticCurveTo(x+38, y+4, x+30, y-24); ctx.stroke();
+  ctx.fillStyle = '#333'; ctx.fillRect(x+26, y-32, 8, 10);
+  if (T.riding && nearPump() && S.fuel < FUEL_MAX - 5) {
+    const by = y - 92 - Math.abs(Math.sin(t*3))*6;
+    ctx.fillStyle = '#fff'; rr(x-52, by-16, 104, 30, 10); ctx.fill();
+    ctx.fillStyle = '#3a2a18'; ctx.font = '900 15px Nunito, sans-serif'; ctx.fillText('Fill up here!', x, by-1);
+  }
+}
 function drawFarm(t){
   drawGround();
   const fr = fieldRect();
   // field border
   ctx.fillStyle = '#6b4224'; rr(fr.x-10, fr.y-10, fr.w+20, fr.h+20, 12); ctx.fill();
   for (let i=0;i<S.plots.length;i++) drawPlot(i, t);
+  for (const k of tracks) {
+    ctx.globalAlpha = .22 * (1 - k.t/25); ctx.fillStyle = '#2a1a0a';
+    ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.a); ctx.fillRect(-20, -34, 10, 10); ctx.fillRect(-20, 24, 10, 10); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
   drawPond(t);
   // depth-sort the big things
   const things = [
     {y:L.cabin.y+L.cabin.h, d:() => drawCabin(t)},
     {y:L.market.y+L.market.h, d:() => drawMarket(t)},
     {y:T.y+20, d:() => drawTractor(t)},
+    {y:L.pump.y+20, d:() => drawPump(t)},
     ...L.trees.map(([x,y]) => ({y:y+30, d:() => drawTree(x, y, t)})),
   ].sort((a, b) => a.y - b.y);
   things.forEach(k => k.d());
@@ -1068,11 +1185,17 @@ function hintText(){
   const dry = S.plots.some(p => p.s === 'crop' && p.stage < 3 && !p.wet), ripe = S.plots.some(p => p.s === 'crop' && p.stage >= 3);
   const seeds = ORDER.some(k => S.seeds[k] > 0), crops = ORDER.some(k => S.crops[k] > 0);
   const anyCrop = S.plots.some(p => p.s === 'crop');
-  if (T.riding) return hasGrass ? 'Drive over the grass in the field to plow it. Tap the tractor or "Hop off" when done.' : 'All plowed! Hop off to plant your seeds.';
+  const hard = S.plots.some(p => p.s === 'grass' || p.s === 'stubble'), tired = S.plots.some(p => p.s !== 'crop' && p.f <= 2);
+  if (T.riding) {
+    if (S.fuel < 20) return 'Fuel is low! Drive to the ⛽ pump by the cabin to fill up.';
+    if (S.tool === 'spread') return S.compost <= 0 ? 'The spreader is empty. Buy compost at the market. 🟤' : tired ? 'Drive over tired soil (red dots) to spread compost on it.' : 'All soil is rich! Switch back to the plow.';
+    return hard ? 'Drive over grass or hard ground to plow it. Plow lots of squares in one trip to save fuel!' : 'All plowed! Hop off to plant your seeds.';
+  }
   if (ripe) return 'Your crops are ready! Tap them to pick them. ✨';
   if (dry) return 'Tap the crops with a 💧 to water them.';
   if (seeds && hasPlowed) return 'Pick a seed below, then tap plowed dirt to plant it.';
-  if (seeds && !hasPlowed && hasGrass) return 'Tap the tractor to ride it and plow the field. 🚜';
+  if (seeds && !hasPlowed && hard) return 'Tap the tractor to ride it and plow the field. Starting the engine costs ⛽ 10, so plow lots of squares at once! 🚜';
+  if (tired && S.compost > 0 && !anyCrop) return 'Some soil is tired. Ride the tractor and switch to the spreader to add compost. 🟤';
   if (crops && (!seeds || !anyCrop)) return 'Take your crops to the market stand to sell them. 🧺';
   if (anyCrop) return 'Your crops are growing… visit your cat in the log cabin! 🏡';
   if (!seeds && !crops) return 'Sell crops at the market to buy seed packets.';
@@ -1080,6 +1203,12 @@ function hintText(){
 }
 function updateHUD(){
   $('coins').textContent = '🪙 ' + S.coins;
+  $('fuel').textContent = '⛽ ' + Math.round(S.fuel);
+  $('fuel').classList.toggle('low', S.fuel < 20);
+  $('compost').textContent = '🟤 ' + S.compost;
+  $('tool').textContent = S.tool === 'plow' ? '🔧 Plow' : '🟤 Spreader';
+  $('tool').classList.toggle('hidden', !T.riding);
+  $('fill').classList.toggle('hidden', !(T.riding && nearPump()));
   $('basket').innerHTML = ORDER.filter(k => S.crops[k] > 0).map(k => `<span>${CROPS[k].em} ${S.crops[k]}</span>`).join('');
   document.querySelectorAll('.seed').forEach(b => {
     const k = b.dataset.k; b.classList.toggle('on', S.sel === k);
@@ -1096,6 +1225,13 @@ function updateHUD(){
   $('hint').classList.toggle('up', scene === 'cabin');
 }
 $('hop').addEventListener('click', toggleRide);
+$('fill').addEventListener('click', fillUp);
+$('tool').addEventListener('click', () => {
+  S.tool = S.tool === 'plow' ? 'spread' : 'plow'; T.warned = false;
+  tone(300,.08,'square',.08); tone(200,.1,'square',.08,null,.08);
+  toast(S.tool === 'plow' ? 'Plow hooked up: drive over grass or hard ground. 🔧' : `Spreader hooked up: drive over tired soil. You have ${S.compost} compost load${S.compost===1?'':'s'}. 🟤`);
+  updateHUD();
+});
 $('outside').addEventListener('click', leaveCabin);
 $('sound').addEventListener('click', () => { S.sound = !S.sound; if (!S.sound) setEngine(0); updateHUD(); save(); });
 $('help').addEventListener('click', () => $('title').classList.add('on'));
@@ -1116,6 +1252,11 @@ function renderMarket(){
     return `<div class="row"><span class="em">${c.em}</span><span class="nm">${c.name} seeds<small>You have ${S.seeds[k]} · grows in ${c.grow*3}s of watering · gives ${c.yield}</small></span>
       <button class="sm buy" data-buy="${k}" ${S.coins >= c.packet ? '' : 'disabled'}>Buy 🪙${c.packet}</button></div>`;
   }).join('');
+  $('supRows').innerHTML = `
+    <div class="row"><span class="em">🟤</span><span class="nm">Compost bag<small>You have ${S.compost} loads · ${COMPOST.loads} loads per bag, one per square · makes tired soil rich again</small></span>
+      <button class="sm buy" data-sup="compost" ${S.coins >= COMPOST.price ? '' : 'disabled'}>Buy 🪙${COMPOST.price}</button></div>
+    <div class="row"><span class="em">⛽</span><span class="nm">Fuel can<small>${CAN.fuel} fuel, poured right into the tractor · cheaper at the pump by the cabin</small></span>
+      <button class="sm buy" data-sup="can" ${S.coins >= CAN.price && S.fuel < FUEL_MAX ? '' : 'disabled'}>Buy 🪙${CAN.price}</button></div>`;
 }
 $('market').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -1124,6 +1265,10 @@ $('market').addEventListener('click', e => {
     S.crops[k] -= n; S.coins += n*CROPS[k].sell; SFX.coin(); if (S.step < 5) S.step = 5;
   } else if (b.dataset.buy) {
     const k = b.dataset.buy; S.coins -= CROPS[k].packet; S.seeds[k] += 3; S.sel = k; SFX.plant(); tone(880,.12,'sine',.08,null,.08);
+  } else if (b.dataset.sup === 'compost') {
+    S.coins -= COMPOST.price; S.compost += COMPOST.loads; SFX.plant();
+  } else if (b.dataset.sup === 'can') {
+    S.coins -= CAN.price; S.fuel = Math.min(FUEL_MAX, S.fuel + CAN.fuel); noise(.6,.1,900,.6); SFX.coin();
   }
   renderMarket(); updateHUD(); save();
 });
